@@ -21,6 +21,16 @@ class PathValidationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_sources([parent, child])
 
+    def test_rejects_same_basename_sources(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            first = base / "one" / "Documents"
+            second = base / "two" / "documents"
+            first.mkdir(parents=True)
+            second.mkdir(parents=True)
+            with self.assertRaises(ValueError):
+                validate_sources([first, second])
+
     def test_rejects_destination_that_contains_source(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
