@@ -6,8 +6,7 @@ import shutil
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-
-from .paths import validate_destination, validate_sources
+from typing import Callable
 
 
 @dataclass
@@ -16,6 +15,9 @@ class BackupResult:
     skipped: int
     errors: int
     report_path: Path | None
+
+
+ProgressCallback = Callable[[int, int, Path, str], None]
 
 
 def sha256_file(path: Path) -> str:
@@ -59,17 +61,28 @@ def _publish_without_overwrite(temporary: Path, target: Path) -> bool:
         return True
 
 
-def run_backup(sources: list[Path], destination: Path) -> BackupResult:
+def run_backup(
+    sources: list[Path],
+    destination: Path,
+    progress_callback: ProgressCallback | None = None,
+    total_files: int | None = None,
+) -> BackupResult:
     source_roots = validate_sources(sources)
     destination = validate_destination(destination, source_roots)
 
-    copied = skipped = errors = 0
+    copied = skipped = errors = processed = 0
     report_lines = [
         "USB Backup Heist report",
         f"Created: {datetime.now().astimezone().isoformat(timespec='seconds')}",
         f"Destination: {destination}",
         "",
     ]
+
+    def notify(path: Path, status: str) -> None:
+        nonlocal processed
+        processed += 1
+        if progress_callback is not None:
+            progress_callback(processed, total_files or 0, path, status)
 
     for source_root in source_roots:
         def record_walk_error(exc: OSError) -> None:
@@ -94,12 +107,14 @@ def run_backup(sources: list[Path], destination: Path) -> BackupResult:
                     if target.exists():
                         skipped += 1
                         report_lines.append(f"SKIPPED (already exists): {original}")
+                        notify(original, "skipped")
                         continue
 
                     temporary = target.with_name(target.name + ".usb-backup-heist.tmp")
                     if temporary.exists():
                         skipped += 1
                         report_lines.append(f"SKIPPED (temporary file exists): {original}")
+                        notify(original, "skipped")
                         continue
 
                     shutil.copy2(original, temporary)
@@ -109,11 +124,13 @@ def run_backup(sources: list[Path], destination: Path) -> BackupResult:
                         temporary.unlink(missing_ok=True)
                         errors += 1
                         report_lines.append(f"ERROR (temporary hash mismatch): {original}")
+                        notify(original, "error")
                         continue
 
                     if not _publish_without_overwrite(temporary, target):
                         skipped += 1
                         report_lines.append(f"SKIPPED (destination appeared): {original}")
+                        notify(original, "skipped")
                         continue
                     temporary = None
 
@@ -121,15 +138,18 @@ def run_backup(sources: list[Path], destination: Path) -> BackupResult:
                         target.unlink(missing_ok=True)
                         errors += 1
                         report_lines.append(f"ERROR (final hash mismatch): {original}")
+                        notify(original, "error")
                         continue
 
                     copied += 1
                     report_lines.append(f"VERIFIED {source_hash}  {original} -> {target}")
+                    notify(original, "verified")
                 except OSError as exc:
                     if temporary is not None:
                         temporary.unlink(missing_ok=True)
                     errors += 1
                     report_lines.append(f"ERROR {original}: {exc}")
+                    notify(original, "error")
 
     report_path = destination / f"USB-Backup-Heist-report-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.txt"
     try:
