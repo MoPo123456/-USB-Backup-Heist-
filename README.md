@@ -30,14 +30,15 @@ python -m usb_backup_heist
 
 1. Lists common personal folders in the current user's home directory.
 2. Allows adding another folder by entering its full path.
-3. Rejects duplicate, nested, missing, and symbolic-link source folders.
+3. Rejects duplicate, nested, missing, symbolic-link, and same-name source folders that could collide in the backup.
 4. Shows likely mounted external volumes as hints; the user must identify the correct destination.
 5. Displays available destination space and warns if the estimate is insufficient.
 6. Requires the user to review the operation and type `BACKUP` before copying.
 7. Copies regular files without overwriting existing files.
 8. Skips symbolic links and records filesystem errors.
 9. Verifies temporary and final copies with SHA-256.
-10. Writes a timestamped local report inside the backup destination.
+10. Displays per-file progress in the terminal and supports a callback for a future graphical interface.
+11. Writes a timestamped local report inside the backup destination.
 
 The destination is never guessed and no copy begins until the user confirms the plan.
 
@@ -68,6 +69,7 @@ No GitHub Actions are used or required. Tests must be run locally on each suppor
 - [x] Custom folder selection and path validation
 - [x] Copy without overwriting, SHA-256 verification and report
 - [x] Initial external-volume discovery hints
+- [x] Per-file progress callback
 - [ ] More reliable removable-drive identification on each OS
 - [ ] Themed interactive interface and animation (awaiting design reference)
 - [ ] Local tests on Windows, macOS and Linux
