@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -101,6 +102,8 @@ def run_backup(
                 try:
                     if original.is_symlink() or not original.is_file():
                         skipped += 1
+                        report_lines.append(f"SKIPPED (not a regular file): {original}")
+                        notify(original, "skipped")
                         continue
                     target = _safe_destination(source_root, original, destination)
                     target.parent.mkdir(parents=True, exist_ok=True)
@@ -110,13 +113,13 @@ def run_backup(
                         notify(original, "skipped")
                         continue
 
-                    temporary = target.with_name(target.name + ".usb-backup-heist.tmp")
-                    if temporary.exists():
-                        skipped += 1
-                        report_lines.append(f"SKIPPED (temporary file exists): {original}")
-                        notify(original, "skipped")
-                        continue
-
+                    descriptor, temporary_name = tempfile.mkstemp(
+                        prefix="." + target.name + ".",
+                        suffix=".usb-backup-heist.tmp",
+                        dir=target.parent,
+                    )
+                    os.close(descriptor)
+                    temporary = Path(temporary_name)
                     shutil.copy2(original, temporary)
                     source_hash = sha256_file(original)
                     temporary_hash = sha256_file(temporary)
