@@ -36,7 +36,7 @@ python -m usb_backup_heist
 6. Requires the user to review the operation and type `BACKUP` before copying.
 7. Copies regular files without overwriting existing files.
 8. Skips symbolic links and records filesystem errors.
-9. Verifies temporary and final copies with SHA-256.
+9. Uses uniquely created temporary files and verifies temporary and final copies with SHA-256.
 10. Displays per-file progress in the terminal and supports a callback for a future graphical interface.
 11. Writes a timestamped local report inside the backup destination.
 
