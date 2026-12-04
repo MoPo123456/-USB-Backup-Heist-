@@ -48,9 +48,16 @@ class BackupTests(unittest.TestCase):
             source.mkdir()
             destination = source / "backup"
             destination.mkdir()
-
             with self.assertRaises(ValueError):
                 run_backup([source], destination)
+
+    def test_rejects_destination_that_contains_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "Documents"
+            source.mkdir()
+            with self.assertRaises(ValueError):
+                run_backup([source], base)
 
 
 if __name__ == "__main__":
