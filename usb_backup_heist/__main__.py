@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
 from .backup import run_backup
 from .scanner import available_sources, scan_sources
+from .usb_detector import detect_external_volumes
 
 
 BANNER = r"""
@@ -63,6 +65,19 @@ def main() -> int:
     if scan.errors:
         print(f"Scan warnings: {len(scan.errors)}")
 
+    print("\nPossible external-volume locations (verify the drive yourself):")
+    candidates = detect_external_volumes()
+    if candidates:
+        for candidate in candidates:
+            try:
+                usage = shutil.disk_usage(candidate)
+                free_gib = usage.free / (1024 ** 3)
+                print(f"  {candidate} — {free_gib:.2f} GiB free")
+            except OSError:
+                print(f"  {candidate}")
+    else:
+        print("  No likely external volume found. You can still enter its mounted path.")
+
     print("\nEnter the full path of the mounted USB drive / backup folder.")
     print("Examples: E:\\ on Windows, /Volumes/MY_USB on macOS, /media/user/MY_USB on Linux.")
     destination_text = input("Destination path (blank to cancel): ").strip().strip('"')
@@ -79,6 +94,14 @@ def main() -> int:
         if destination == resolved or resolved in destination.parents:
             print(f"Unsafe destination: it is the same as or inside source folder {source}.")
             return 2
+
+    try:
+        free_bytes = shutil.disk_usage(destination).free
+        print(f"Destination free space: {free_bytes / (1024 ** 3):.2f} GiB")
+        if scan.total_bytes > free_bytes:
+            print("WARNING: the selected files are larger than the available free space.")
+    except OSError as exc:
+        print(f"Could not read destination free space: {exc}")
 
     print("\n--- OPERATION PLAN ---")
     for source in selected:
