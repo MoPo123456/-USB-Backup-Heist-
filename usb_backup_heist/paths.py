@@ -9,6 +9,7 @@ def validate_sources(sources: list[Path]) -> list[Path]:
         raise ValueError("Select at least one source folder.")
 
     roots: list[Path] = []
+    output_names: set[str] = set()
     for source in sources:
         if source.is_symlink():
             raise ValueError(f"Symbolic-link source is not allowed: {source}")
@@ -17,12 +18,18 @@ def validate_sources(sources: list[Path]) -> list[Path]:
             raise ValueError(f"Source is not an existing directory: {source}")
         if root in roots:
             raise ValueError(f"Folder selected more than once: {source}")
+        output_name = root.name.casefold()
+        if output_name in output_names:
+            raise ValueError(
+                f"Selected folders share the same name and would collide in the backup: {root.name}"
+            )
         for previous in roots:
             if root in previous.parents or previous in root.parents:
                 raise ValueError(
                     f"Overlapping source folders are not allowed: {previous} and {root}"
                 )
         roots.append(root)
+        output_names.add(output_name)
     return roots
 
 
