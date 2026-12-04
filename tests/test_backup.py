@@ -6,7 +6,7 @@ from usb_backup_heist.backup import run_backup
 
 
 class BackupTests(unittest.TestCase):
-    def test_copies_and_verifies_file(self):
+    def test_copies_and_verifies_file_and_reports_progress(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             source = base / "Documents"
@@ -14,8 +14,16 @@ class BackupTests(unittest.TestCase):
             source.mkdir()
             target.mkdir()
             (source / "hello.txt").write_text("hello", encoding="utf-8")
+            progress = []
 
-            result = run_backup([source], target)
+            result = run_backup(
+                [source],
+                target,
+                progress_callback=lambda current, total, path, status: progress.append(
+                    (current, total, path.name, status)
+                ),
+                total_files=1,
+            )
 
             copied = target / "Documents" / "hello.txt"
             self.assertEqual(result.copied, 1)
@@ -23,6 +31,7 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(copied.read_text(encoding="utf-8"), "hello")
             self.assertIsNotNone(result.report_path)
             self.assertTrue(result.report_path.exists())
+            self.assertEqual(progress, [(1, 1, "hello.txt", "verified")])
 
     def test_never_overwrites_existing_file(self):
         with tempfile.TemporaryDirectory() as temp:
