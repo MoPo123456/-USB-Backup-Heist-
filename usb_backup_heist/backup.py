@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from .paths import validate_destination, validate_sources
+
 
 @dataclass
 class BackupResult:
@@ -40,7 +42,7 @@ def _publish_without_overwrite(temporary: Path, target: Path) -> bool:
         return False
     except OSError:
         # FAT/exFAT and some filesystems do not support hard links. O_EXCL
-        # provides a portable no-overwrite fallback, even if publication is not atomic.
+        # provides a no-overwrite fallback.
         try:
             descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except FileExistsError:
@@ -58,20 +60,8 @@ def _publish_without_overwrite(temporary: Path, target: Path) -> bool:
 
 
 def run_backup(sources: list[Path], destination: Path) -> BackupResult:
-    destination = destination.resolve()
-    if not destination.is_dir():
-        raise ValueError("Backup destination must be an existing directory.")
-
-    source_roots: list[Path] = []
-    for source in sources:
-        if source.is_symlink():
-            raise ValueError(f"Symbolic-link source is not allowed: {source}")
-        root = source.resolve()
-        if not root.is_dir():
-            raise ValueError(f"Source is not an existing directory: {source}")
-        if destination == root or root in destination.parents:
-            raise ValueError(f"Destination cannot be the same as or inside source: {source}")
-        source_roots.append(root)
+    source_roots = validate_sources(sources)
+    destination = validate_destination(destination, source_roots)
 
     copied = skipped = errors = 0
     report_lines = [
@@ -82,7 +72,14 @@ def run_backup(sources: list[Path], destination: Path) -> BackupResult:
     ]
 
     for source_root in source_roots:
-        for current, dirs, files in os.walk(source_root, followlinks=False):
+        def record_walk_error(exc: OSError) -> None:
+            nonlocal errors
+            errors += 1
+            report_lines.append(f"ERROR while scanning {source_root}: {exc}")
+
+        for current, dirs, files in os.walk(
+            source_root, followlinks=False, onerror=record_walk_error
+        ):
             current_path = Path(current)
             dirs[:] = [d for d in dirs if not (current_path / d).is_symlink()]
             for name in files:
