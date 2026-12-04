@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,11 +31,14 @@ def scan_sources(sources: list[Path]) -> ScanResult:
     total = 0
     errors: list[str] = []
     for source in sources:
+        if source.is_symlink():
+            errors.append(f"Symbolic-link source skipped: {source}")
+            continue
         root = source.resolve()
         if not root.is_dir():
             errors.append(f"Not a directory: {source}")
             continue
-        for current, dirs, files in __import__("os").walk(root, followlinks=False):
+        for current, dirs, files in os.walk(root, followlinks=False):
             current_path = Path(current)
             dirs[:] = [
                 name for name in dirs
