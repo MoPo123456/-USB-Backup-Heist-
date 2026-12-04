@@ -134,7 +134,7 @@ def run_backup(sources: list[Path], destination: Path) -> BackupResult:
                     errors += 1
                     report_lines.append(f"ERROR {original}: {exc}")
 
-    report_path = destination / f"USB-Backup-Heist-report-{datetime.now().strftime('%Y%m%d-%H%M%S')}.txt"
+    report_path = destination / f"USB-Backup-Heist-report-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.txt"
     try:
         report_path.write_text("\n".join(report_lines) + "\n", encoding="utf-8")
     except OSError:
