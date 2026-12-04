@@ -1,0 +1,47 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from usb_backup_heist.backup import run_backup
+
+
+class BackupTests(unittest.TestCase):
+    def test_copies_and_verifies_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "Documents"
+            target = base / "USB"
+            source.mkdir()
+            target.mkdir()
+            (source / "hello.txt").write_text("hello", encoding="utf-8")
+
+            result = run_backup([source], target)
+
+            copied = target / "Documents" / "hello.txt"
+            self.assertEqual(result.copied, 1)
+            self.assertEqual(result.errors, 0)
+            self.assertEqual(copied.read_text(encoding="utf-8"), "hello")
+            self.assertIsNotNone(result.report_path)
+            self.assertTrue(result.report_path.exists())
+
+    def test_never_overwrites_existing_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "Pictures"
+            target = base / "USB"
+            (source).mkdir()
+            target.mkdir()
+            (source / "photo.txt").write_text("new", encoding="utf-8")
+            out = target / "Pictures"
+            out.mkdir()
+            (out / "photo.txt").write_text("old", encoding="utf-8")
+
+            result = run_backup([source], target)
+
+            self.assertEqual(result.copied, 0)
+            self.assertEqual(result.skipped, 1)
+            self.assertEqual((out / "photo.txt").read_text(encoding="utf-8"), "old")
+
+
+if __name__ == "__main__":
+    unittest.main()
