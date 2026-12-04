@@ -29,7 +29,7 @@ class BackupTests(unittest.TestCase):
             base = Path(temp)
             source = base / "Pictures"
             target = base / "USB"
-            (source).mkdir()
+            source.mkdir()
             target.mkdir()
             (source / "photo.txt").write_text("new", encoding="utf-8")
             out = target / "Pictures"
@@ -41,6 +41,16 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(result.copied, 0)
             self.assertEqual(result.skipped, 1)
             self.assertEqual((out / "photo.txt").read_text(encoding="utf-8"), "old")
+
+    def test_rejects_destination_inside_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "Documents"
+            source.mkdir()
+            destination = source / "backup"
+            destination.mkdir()
+
+            with self.assertRaises(ValueError):
+                run_backup([source], destination)
 
 
 if __name__ == "__main__":
