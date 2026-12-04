@@ -17,8 +17,8 @@ A portable, cross-platform personal backup utility for Windows, macOS and Linux.
 From the repository root:
 
 - **Windows:** double-click `BACKUP.bat`
-- **macOS:** run `bash BACKUP.command` from Terminal (or make it executable with `chmod +x BACKUP.command` and open it)
-- **Linux:** run `bash BACKUP.sh` (or make it executable with `chmod +x BACKUP.sh`)
+- **macOS:** run `bash BACKUP.command` from Terminal
+- **Linux:** run `bash BACKUP.sh`
 
 Alternatively:
 
@@ -26,16 +26,18 @@ Alternatively:
 python -m usb_backup_heist
 ```
 
-## What the initial version does
+## Current features
 
-1. Shows common folders in the current user's home directory.
-2. Lets the user explicitly choose which folders to include.
-3. Asks the user to enter an existing backup destination, such as a mounted USB drive.
-4. Displays the planned operation and asks for confirmation before copying.
-5. Copies regular files without overwriting existing files.
-6. Skips symbolic links and reports errors.
-7. Verifies copied files with SHA-256.
-8. Writes a local text report inside the backup folder.
+1. Lists common personal folders in the current user's home directory.
+2. Allows adding another folder by entering its full path.
+3. Rejects duplicate, nested, missing, and symbolic-link source folders.
+4. Shows likely mounted external volumes as hints; the user must identify the correct destination.
+5. Displays available destination space and warns if the estimate is insufficient.
+6. Requires the user to review the operation and type `BACKUP` before copying.
+7. Copies regular files without overwriting existing files.
+8. Skips symbolic links and records filesystem errors.
+9. Verifies temporary and final copies with SHA-256.
+10. Writes a timestamped local report inside the backup destination.
 
 The destination is never guessed and no copy begins until the user confirms the plan.
 
@@ -44,28 +46,30 @@ The destination is never guessed and no copy begins until the user confirms the 
 - No network access or telemetry.
 - No stealth, persistence, autorun installation, privilege escalation, or credential collection.
 - Only folders explicitly selected by the current user are considered.
-- Symbolic links are skipped to avoid unexpectedly following paths outside the selected folders.
+- Symbolic links are skipped to avoid unexpectedly following paths outside selected folders.
 - Existing destination files are never overwritten.
-- The destination must not be the same as, or inside, a selected source folder.
+- The destination must be separate from selected source folders; it cannot be their parent or child.
 - Review the selected folders and destination before confirming. Backups can contain sensitive personal information.
 
-## Development
+## Development and tests
 
-Run the test suite with:
+Run locally:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-No GitHub Actions are used or required. Tests are run locally on each supported operating system.
+No GitHub Actions are used or required. Tests must be run locally on each supported operating system before claiming platform compatibility.
 
 ## Roadmap
 
 - [x] Cross-platform Python project foundation
 - [x] Explicit folder selection and destination confirmation
+- [x] Custom folder selection and path validation
 - [x] Copy without overwriting, SHA-256 verification and report
-- [ ] Improved removable-drive discovery and destination guidance
-- [ ] Themed interactive interface and animation
+- [x] Initial external-volume discovery hints
+- [ ] More reliable removable-drive identification on each OS
+- [ ] Themed interactive interface and animation (awaiting design reference)
 - [ ] Local tests on Windows, macOS and Linux
 - [ ] Native portable packages built separately on each OS
 
