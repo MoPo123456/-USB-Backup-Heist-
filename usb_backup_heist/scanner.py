@@ -4,6 +4,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from .paths import validate_sources
+
 
 COMMON_FOLDER_NAMES = ("Documents", "Desktop", "Pictures", "Videos", "Downloads")
 
@@ -30,15 +32,19 @@ def scan_sources(sources: list[Path]) -> ScanResult:
     count = 0
     total = 0
     errors: list[str] = []
-    for source in sources:
-        if source.is_symlink():
-            errors.append(f"Symbolic-link source skipped: {source}")
-            continue
-        root = source.resolve()
-        if not root.is_dir():
-            errors.append(f"Not a directory: {source}")
-            continue
-        for current, dirs, files in os.walk(root, followlinks=False):
+
+    try:
+        roots = validate_sources(sources)
+    except ValueError as exc:
+        return ScanResult(0, 0, [str(exc)])
+
+    def record_walk_error(exc: OSError) -> None:
+        errors.append(f"Cannot read folder: {exc}")
+
+    for root in roots:
+        for current, dirs, files in os.walk(
+            root, followlinks=False, onerror=record_walk_error
+        ):
             current_path = Path(current)
             dirs[:] = [
                 name for name in dirs
