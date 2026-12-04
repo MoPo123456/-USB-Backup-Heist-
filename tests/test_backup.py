@@ -51,6 +51,28 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(result.skipped, 1)
             self.assertEqual((out / "photo.txt").read_text(encoding="utf-8"), "old")
 
+    def test_ignores_stale_temporary_file_and_uses_unique_temp(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "Documents"
+            target = base / "USB"
+            source.mkdir()
+            target.mkdir()
+            (source / "hello.txt").write_text("hello", encoding="utf-8")
+            out = target / "Documents"
+            out.mkdir()
+            stale = out / "hello.txt.usb-backup-heist.tmp"
+            stale.write_text("stale data", encoding="utf-8")
+
+            result = run_backup([source], target)
+
+            self.assertEqual(result.copied, 1)
+            self.assertEqual(result.errors, 0)
+            self.assertEqual((out / "hello.txt").read_text(encoding="utf-8"), "hello")
+            self.assertEqual(stale.read_text(encoding="utf-8"), "stale data")
+            self.assertFalse(any(out.glob("*.usb-backup-heist.tmp")))
+            self.assertFalse(any(out.glob(".*.usb-backup-heist.tmp")))
+
     def test_rejects_destination_inside_source(self):
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "Documents"
