@@ -23,6 +23,15 @@ class ScannerTests(unittest.TestCase):
             self.assertEqual(result.file_count, 0)
             self.assertTrue(result.errors)
 
+    def test_overlapping_sources_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp) / "Documents"
+            child = parent / "Work"
+            child.mkdir(parents=True)
+            result = scan_sources([parent, child])
+            self.assertEqual(result.file_count, 0)
+            self.assertTrue(result.errors)
+
 
 if __name__ == "__main__":
     unittest.main()
