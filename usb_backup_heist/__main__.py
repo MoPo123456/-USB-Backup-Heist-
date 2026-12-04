@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from .backup import run_backup
+from .paths import validate_sources, validate_destination
 from .scanner import available_sources, scan_sources
 from .usb_detector import detect_external_volumes
 
@@ -22,9 +23,10 @@ BANNER = r"""
 
 
 def ask_indices(options: list[Path]) -> list[Path]:
-    print("\nChoose the folders to back up (comma-separated numbers).")
+    print("\nChoose folders to back up (comma-separated numbers).")
     for index, path in enumerate(options, start=1):
         print(f"  {index}. {path.name}  [{path}]")
+    print("  C. Add another folder by entering its full path")
     print("  A. All listed folders")
     print("  Q. Quit")
     while True:
@@ -33,13 +35,37 @@ def ask_indices(options: list[Path]) -> list[Path]:
             return []
         if answer == "a":
             return options
+        if answer == "c":
+            entered = input("Full folder path (blank to return): ").strip().strip('"')
+            if not entered:
+                continue
+            custom = Path(os.path.expandvars(os.path.expanduser(entered)))
+            try:
+                if custom.is_symlink():
+                    print("Symbolic-link folders are not accepted.")
+                    continue
+                custom = custom.resolve(strict=True)
+                if not custom.is_dir():
+                    print("That path is not a directory.")
+                    continue
+                if custom in [p.resolve() for p in options]:
+                    print("That folder is already listed.")
+                    continue
+                if any(custom in p.resolve().parents or p.resolve() in custom.parents for p in options):
+                    print("Overlapping folders are not accepted; choose a single parent or child folder.")
+                    continue
+                options.append(custom)
+                print(f"Added: {custom}")
+            except (OSError, RuntimeError) as exc:
+                print(f"Cannot use that folder: {exc}")
+            continue
         try:
             numbers = sorted({int(part.strip()) for part in answer.split(",")})
             if numbers and all(1 <= n <= len(options) for n in numbers):
                 return [options[n - 1] for n in numbers]
         except ValueError:
             pass
-        print("Invalid selection. Example: 1,3")
+        print("Invalid selection. Example: 1,3 or C")
 
 
 def main() -> int:
@@ -50,13 +76,17 @@ def main() -> int:
 
     sources = available_sources()
     if not sources:
-        print("\nNo standard personal folders were found. Nothing to do.")
-        return 0
-
+        print("\nNo standard personal folders were found. Use C to add a folder manually.")
     selected = ask_indices(sources)
     if not selected:
         print("Operation cancelled.")
         return 0
+
+    try:
+        selected = validate_sources(selected)
+    except ValueError as exc:
+        print(f"Invalid source selection: {exc}")
+        return 2
 
     print("\nScanning selected folders...")
     scan = scan_sources(selected)
@@ -64,6 +94,10 @@ def main() -> int:
     print(f"Approximate total: {scan.total_bytes / (1024 * 1024):.2f} MiB")
     if scan.errors:
         print(f"Scan warnings: {len(scan.errors)}")
+        for warning in scan.errors[:10]:
+            print(f"  - {warning}")
+        if len(scan.errors) > 10:
+            print(f"  ... and {len(scan.errors) - 10} more")
 
     print("\nPossible external-volume locations (verify the drive yourself):")
     candidates = detect_external_volumes()
@@ -84,16 +118,13 @@ def main() -> int:
     if not destination_text:
         print("Operation cancelled.")
         return 0
-    destination = Path(os.path.expandvars(os.path.expanduser(destination_text))).resolve()
+    destination = Path(os.path.expandvars(os.path.expanduser(destination_text)))
 
-    if not destination.exists() or not destination.is_dir():
-        print("Destination does not exist or is not a directory. Create/mount it first.")
+    try:
+        destination = validate_destination(destination, selected)
+    except (OSError, ValueError) as exc:
+        print(f"Unsafe or invalid destination: {exc}")
         return 2
-    for source in selected:
-        resolved = source.resolve()
-        if destination == resolved or resolved in destination.parents:
-            print(f"Unsafe destination: it is the same as or inside source folder {source}.")
-            return 2
 
     try:
         free_bytes = shutil.disk_usage(destination).free
@@ -110,7 +141,7 @@ def main() -> int:
     print(f"  FILES:  {scan.file_count}")
     print("  POLICY: never overwrite; skip symbolic links; verify SHA-256")
     print("\nCheck that the target is the USB drive you intend to use.")
-    if input("Type BACKUP to confirm and start copying: ").strip() != "backup":
+    if input("Type BACKUP to confirm and start copying: ").strip().lower() != "backup":
         print("Operation cancelled. No files copied.")
         return 0
 
