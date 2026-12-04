@@ -118,8 +118,8 @@ def main() -> int:
     if not destination_text:
         print("Operation cancelled.")
         return 0
-    destination = Path(os.path.expandvars(os.path.expanduser(destination_text)))
 
+    destination = Path(os.path.expandvars(os.path.expanduser(destination_text)))
     try:
         destination = validate_destination(destination, selected)
     except (OSError, ValueError) as exc:
@@ -145,7 +145,16 @@ def main() -> int:
         print("Operation cancelled. No files copied.")
         return 0
 
-    result = run_backup(selected, destination)
+    def show_progress(current: int, total: int, path: Path, status: str) -> None:
+        percent = (current / total * 100) if total else 100
+        print(f"[{current}/{total} — {percent:5.1f}%] {status.upper():8} {path.name}")
+
+    result = run_backup(
+        selected,
+        destination,
+        progress_callback=show_progress,
+        total_files=scan.file_count,
+    )
     print("\n--- RESULT ---")
     print(f"Copied and verified: {result.copied}")
     print(f"Skipped (already exists / unsupported): {result.skipped}")
