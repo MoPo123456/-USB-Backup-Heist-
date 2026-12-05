@@ -312,6 +312,7 @@ class HeistWindow(QMainWindow):
     def _destination_page(self):
         page, layout = self._page("02 · Destino", "Selecciona manualmente la carpeta de destino. Comprueba que corresponde a tu USB.")
         self.drive_combo = QComboBox()
+        self.drive_combo.currentIndexChanged.connect(self._destination_combo_changed)
         layout.addWidget(self.drive_combo)
         choose = QPushButton("Elegir otra carpeta…")
         choose.clicked.connect(self._choose_destination)
@@ -488,6 +489,15 @@ class HeistWindow(QMainWindow):
         for drive in drives:
             self.drive_combo.addItem(str(drive), str(drive))
         self.drive_status.setText(f"Unidades o volúmenes candidatos: {len(drives)}. Verifica siempre el dispositivo.")
+
+    def _destination_combo_changed(self, index):
+        value = self.drive_combo.itemData(index)
+        if not value:
+            return
+        self.destination = Path(value)
+        if hasattr(self, "destination_label"):
+            self.destination_label.setText(str(self.destination))
+        self._save_settings()
 
     def _choose_destination(self):
         path = QFileDialog.getExistingDirectory(self, "Seleccionar destino", str(Path.home()))
