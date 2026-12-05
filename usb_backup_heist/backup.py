@@ -21,6 +21,11 @@ class BackupResult:
 ProgressCallback = Callable[[int, int, Path, str], None]
 
 
+def _is_excluded(path: Path, excluded_paths: set[Path]) -> bool:
+    """Return True when a path is explicitly excluded or inside an excluded folder."""
+    return any(path == excluded or excluded in path.parents for excluded in excluded_paths)
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -67,9 +72,15 @@ def run_backup(
     destination: Path,
     progress_callback: ProgressCallback | None = None,
     total_files: int | None = None,
+    excluded_paths: list[Path] | None = None,
 ) -> BackupResult:
     source_roots = validate_sources(sources)
     destination = validate_destination(destination, source_roots)
+    excluded: set[Path] = set()
+    for item in excluded_paths or []:
+        resolved = item.resolve()
+        if any(resolved == root or root in resolved.parents for root in source_roots):
+            excluded.add(resolved)
 
     copied = skipped = errors = processed = 0
     report_lines = [
@@ -100,6 +111,11 @@ def run_backup(
                 original = current_path / name
                 temporary: Path | None = None
                 try:
+                    if _is_excluded(original.resolve(), excluded):
+                        skipped += 1
+                        report_lines.append(f"SKIPPED (user excluded): {original}")
+                        notify(original, "excluded")
+                        continue
                     if original.is_symlink() or not original.is_file():
                         skipped += 1
                         report_lines.append(f"SKIPPED (not a regular file): {original}")
