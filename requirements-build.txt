@@ -1,0 +1,2 @@
+# Local packaging tool; install inside a virtual environment
+pyinstaller>=6.11
