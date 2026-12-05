@@ -223,15 +223,15 @@ class HeistWindow(QMainWindow):
         for source in sources:
             if not source.is_dir():
                 continue
-            model = QFileSystemModel(self)
+            view = QTreeView()
+            model = QFileSystemModel(view)
             model.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot)
             model.setRootPath(str(source))
-            proxy = QSortFilterProxyModel(self)
+            proxy = QSortFilterProxyModel(view)
             proxy.setSourceModel(model)
             proxy.setFilterCaseSensitivity(Qt.CaseInsensitive)
             proxy.setFilterKeyColumn(0)
             proxy.setRecursiveFilteringEnabled(True)
-            view = QTreeView()
             view.setModel(proxy)
             source_index = model.index(str(source))
             view.setRootIndex(proxy.mapFromSource(source_index))
