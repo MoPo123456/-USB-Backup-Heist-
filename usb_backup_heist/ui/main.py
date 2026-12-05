@@ -389,6 +389,7 @@ class HeistWindow(QMainWindow):
         self.settings.sync()
         self.sources = available_sources()
         self.destination = None
+        self.drive_combo.setCurrentIndex(-1)
         self.excluded_paths.clear()
         self.source_list.clear()
         for folder in self.sources:
@@ -484,10 +485,13 @@ class HeistWindow(QMainWindow):
             QMessageBox.warning(self, "Análisis con advertencias", "\\n".join(result.errors[:8]))
 
     def _refresh_drives(self):
+        self.drive_combo.blockSignals(True)
         self.drive_combo.clear()
         drives = detect_external_volumes()
         for drive in drives:
             self.drive_combo.addItem(str(drive), str(drive))
+        self.drive_combo.setCurrentIndex(-1)
+        self.drive_combo.blockSignals(False)
         self.drive_status.setText(f"Unidades o volúmenes candidatos: {len(drives)}. Verifica siempre el dispositivo.")
 
     def _destination_combo_changed(self, index):
