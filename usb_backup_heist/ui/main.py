@@ -1,0 +1,343 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QThread, Signal, Qt
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (
+    QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
+    QListWidget, QMainWindow, QMessageBox, QProgressBar, QPushButton,
+    QStackedWidget, QVBoxLayout, QWidget
+)
+
+from ..backup import run_backup
+from ..paths import validate_sources, validate_destination
+from ..scanner import scan_sources
+from ..usb_detector import detect_external_volumes
+
+
+class ScanWorker(QObject):
+    finished = Signal(object)
+
+    def __init__(self, sources):
+        super().__init__()
+        self.sources = sources
+
+    def run(self):
+        self.finished.emit(scan_sources(self.sources))
+
+
+class BackupWorker(QObject):
+    progress = Signal(int, int, str, str)
+    finished = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, sources, destination, total):
+        super().__init__()
+        self.sources, self.destination, self.total = sources, destination, total
+
+    def run(self):
+        try:
+            def report(current, total, path, status):
+                self.progress.emit(current, total, path.name, status)
+            result = run_backup(
+                self.sources, self.destination,
+                progress_callback=report, total_files=self.total
+            )
+            self.finished.emit(result)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
+class HeistWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("USB Backup Heist — NoderCode")
+        self.resize(1120, 720)
+        self.sources = []
+        self.scan_result = None
+        self.destination = None
+        self._threads = []
+        self._build()
+        self._refresh_drives()
+
+    def _build(self):
+        root = QWidget()
+        outer = QHBoxLayout(root)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(225)
+        side = QVBoxLayout(sidebar)
+        logo = QLabel()
+        logo.setAlignment(Qt.AlignCenter)
+        logo_path = Path(__file__).parent / "assets" / "nodercode_logo.webp.b64"
+        if logo_path.exists():
+            import base64
+            pix = QPixmap()
+            pix.loadFromData(base64.b64decode(logo_path.read_text().strip()))
+            logo.setPixmap(pix.scaled(104, 104, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        side.addWidget(logo)
+        brand = QLabel("USB BACKUP HEIST")
+        brand.setObjectName("brand")
+        brand.setAlignment(Qt.AlignCenter)
+        side.addWidget(brand)
+        side.addWidget(QLabel("Powered by NoderCode"), alignment=Qt.AlignCenter)
+        side.addSpacing(28)
+        self.nav = QComboBox()
+        self.nav.addItems(["Inicio", "Origen", "Destino", "Respaldo", "Informes", "Configuración"])
+        self.nav.currentIndexChanged.connect(self.pages.setCurrentIndex if hasattr(self, "pages") else self._navigate)
+        side.addWidget(self.nav)
+        side.addStretch()
+        footer = QLabel("AUTHORIZED ACCESS ONLY")
+        footer.setObjectName("muted")
+        footer.setAlignment(Qt.AlignCenter)
+        side.addWidget(footer)
+
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self._home_page())
+        self.pages.addWidget(self._source_page())
+        self.pages.addWidget(self._destination_page())
+        self.pages.addWidget(self._backup_page())
+        self.pages.addWidget(self._reports_page())
+        self.pages.addWidget(self._settings_page())
+        self.nav.currentIndexChanged.disconnect()
+        self.nav.currentIndexChanged.connect(self.pages.setCurrentIndex)
+
+        outer.addWidget(sidebar)
+        outer.addWidget(self.pages, 1)
+        self.setCentralWidget(root)
+        self.setStyleSheet("""
+            QWidget { background:#101411; color:#edf4ef; font:14px 'Segoe UI'; }
+            #sidebar { background:#090d0b; border-right:1px solid #26372d; }
+            #brand { color:#a4ff65; font-size:19px; font-weight:800; letter-spacing:1px; }
+            #muted { color:#8a9a90; font-size:10px; }
+            QLabel#headline { font-size:30px; font-weight:700; color:#f2fff5; }
+            QLabel#accent { color:#a4ff65; font-size:17px; font-weight:600; }
+            QFrame#panel { background:#19221c; border:1px solid #2d4033; border-radius:14px; }
+            QPushButton { background:#a4ff65; color:#101810; border:0; border-radius:8px; padding:12px 18px; font-weight:700; }
+            QPushButton:hover { background:#c0ff91; }
+            QPushButton:disabled { background:#3a493e; color:#89958b; }
+            QListWidget, QComboBox, QProgressBar { background:#151d18; border:1px solid #34483a; border-radius:7px; padding:8px; }
+            QProgressBar { text-align:center; }
+            QProgressBar::chunk { background:#8ee653; border-radius:6px; }
+        """)
+
+    def _page(self, title, subtitle):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(36, 32, 36, 32)
+        layout.setSpacing(16)
+        heading = QLabel(title)
+        heading.setObjectName("headline")
+        layout.addWidget(heading)
+        note = QLabel(subtitle)
+        note.setWordWrap(True)
+        note.setStyleSheet("color:#a6b6aa")
+        layout.addWidget(note)
+        return page, layout
+
+    def _home_page(self):
+        page, layout = self._page("El gran respaldo comienza aquí", "Un respaldo local, visible y verificado. El ladrón solo se lleva los archivos que tú autorizas.")
+        card = QFrame()
+        card.setObjectName("panel")
+        box = QVBoxLayout(card)
+        title = QLabel("THE BACKUP HEIST")
+        title.setObjectName("accent")
+        box.addWidget(title)
+        box.addWidget(QLabel("Selecciona tus carpetas, revisa el destino y confirma antes de copiar."))
+        self.home_status = QLabel("Estado: esperando selección de origen.")
+        box.addWidget(self.home_status)
+        layout.addWidget(card)
+        self.drive_status = QLabel("Unidades externas: buscando...")
+        layout.addWidget(self.drive_status)
+        start = QPushButton("Comenzar configuración del respaldo")
+        start.clicked.connect(lambda: self.nav.setCurrentIndex(1))
+        layout.addWidget(start)
+        layout.addStretch()
+        return page
+
+    def _source_page(self):
+        page, layout = self._page("01 · Origen", "Elige explícitamente las carpetas personales que deseas respaldar.")
+        self.source_list = QListWidget()
+        layout.addWidget(self.source_list, 1)
+        row = QHBoxLayout()
+        add = QPushButton("Agregar carpeta")
+        add.clicked.connect(self._add_source)
+        remove = QPushButton("Quitar seleccionada")
+        remove.clicked.connect(lambda: self.source_list.takeItem(self.source_list.currentRow()) if self.source_list.currentRow() >= 0 else None)
+        scan = QPushButton("Analizar selección")
+        scan.clicked.connect(self._scan)
+        row.addWidget(add); row.addWidget(remove); row.addWidget(scan)
+        layout.addLayout(row)
+        self.scan_label = QLabel("Aún no se ha analizado ninguna carpeta.")
+        layout.addWidget(self.scan_label)
+        return page
+
+    def _destination_page(self):
+        page, layout = self._page("02 · Destino", "Selecciona manualmente la carpeta de destino. Comprueba que corresponde a tu USB.")
+        self.drive_combo = QComboBox()
+        layout.addWidget(self.drive_combo)
+        choose = QPushButton("Elegir otra carpeta…")
+        choose.clicked.connect(self._choose_destination)
+        layout.addWidget(choose)
+        self.destination_label = QLabel("Destino no seleccionado.")
+        layout.addWidget(self.destination_label)
+        layout.addStretch()
+        return page
+
+    def _backup_page(self):
+        page, layout = self._page("03 · Respaldo", "Revisa el plan. La copia no comienza hasta que confirmes expresamente.")
+        self.plan_label = QLabel("Origen: —\nDestino: —\nArchivos: —")
+        self.plan_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(self.plan_label)
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        layout.addWidget(self.progress)
+        self.activity = QLabel("Esperando confirmación.")
+        layout.addWidget(self.activity)
+        self.start_button = QPushButton("Confirmar y comenzar respaldo")
+        self.start_button.clicked.connect(self._start_backup)
+        layout.addWidget(self.start_button)
+        layout.addStretch()
+        return page
+
+    def _reports_page(self):
+        page, layout = self._page("04 · Informes", "Los informes se guardan localmente en el destino del respaldo.")
+        self.report_label = QLabel("Todavía no hay informes en esta sesión.")
+        self.report_label.setWordWrap(True)
+        layout.addWidget(self.report_label)
+        layout.addStretch()
+        return page
+
+    def _settings_page(self):
+        page, layout = self._page("Configuración", "Versión inicial: operación local, sin telemetría ni tareas en segundo plano.")
+        layout.addWidget(QLabel("Política activa: no sobrescribir · SHA-256 · enlaces simbólicos omitidos"))
+        layout.addWidget(QLabel("Los controles de pausa y cancelación se incorporarán cuando el motor garantice una interrupción segura."))
+        layout.addStretch()
+        return page
+
+    def _navigate(self, index):
+        if hasattr(self, "pages"):
+            self.pages.setCurrentIndex(index)
+
+    def _add_source(self):
+        path = QFileDialog.getExistingDirectory(self, "Seleccionar carpeta de origen", str(Path.home()))
+        if path:
+            existing = {self.source_list.item(i).text() for i in range(self.source_list.count())}
+            if path not in existing:
+                self.source_list.addItem(path)
+                self.sources = [Path(self.source_list.item(i).text()) for i in range(self.source_list.count())]
+                self.scan_result = None
+
+    def _scan(self):
+        self.sources = [Path(self.source_list.item(i).text()) for i in range(self.source_list.count())]
+        try:
+            self.sources = validate_sources(self.sources)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Origen no válido", str(exc))
+            return
+        self.scan_label.setText("Analizando carpetas…")
+        thread = QThread()
+        worker = ScanWorker(self.sources)
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.finished.connect(self._scan_finished)
+        worker.finished.connect(thread.quit)
+        worker.finished.connect(worker.deleteLater)
+        thread.finished.connect(thread.deleteLater)
+        self._threads.append((thread, worker))
+        thread.start()
+
+    def _scan_finished(self, result):
+        self.scan_result = result
+        self.scan_label.setText(f"{result.file_count} archivos · {result.total_bytes / (1024**2):.2f} MiB · {len(result.errors)} advertencias")
+        self.home_status.setText(f"Origen analizado: {result.file_count} archivos encontrados.")
+
+    def _refresh_drives(self):
+        self.drive_combo.clear()
+        drives = detect_external_volumes()
+        for drive in drives:
+            self.drive_combo.addItem(str(drive), str(drive))
+        self.drive_status.setText(f"Unidades o volúmenes candidatos: {len(drives)}. Verifica siempre el dispositivo.")
+
+    def _choose_destination(self):
+        path = QFileDialog.getExistingDirectory(self, "Seleccionar destino", str(Path.home()))
+        if path:
+            self.destination = Path(path)
+            self.destination_label.setText(str(self.destination))
+            if self.drive_combo.findText(path) < 0:
+                self.drive_combo.addItem(path, path)
+            self.drive_combo.setCurrentText(path)
+
+    def _start_backup(self):
+        self.sources = [Path(self.source_list.item(i).text()) for i in range(self.source_list.count())]
+        selected = self.drive_combo.currentData()
+        if selected:
+            self.destination = Path(selected)
+        if not self.scan_result:
+            QMessageBox.warning(self, "Falta analizar", "Analiza las carpetas de origen antes de iniciar.")
+            return
+        if not self.destination:
+            QMessageBox.warning(self, "Falta destino", "Selecciona una carpeta de destino.")
+            return
+        try:
+            self.sources = validate_sources(self.sources)
+            self.destination = validate_destination(self.destination, self.sources)
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, "Plan no válido", str(exc))
+            return
+        summary = f"ORIGEN:\n" + "\n".join(str(p) for p in self.sources) + f"\n\nDESTINO:\n{self.destination}\n\nARCHIVOS: {self.scan_result.file_count}"
+        confirm = QMessageBox.question(self, "Confirmar respaldo", summary + "\n\n¿Confirmas que este es el destino correcto?")
+        if confirm != QMessageBox.Yes:
+            return
+        self.start_button.setEnabled(False)
+        self.progress.setValue(0)
+        self.activity.setText("Respaldo en curso…")
+        thread = QThread()
+        worker = BackupWorker(self.sources, self.destination, self.scan_result.file_count)
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.progress.connect(self._backup_progress)
+        worker.finished.connect(self._backup_finished)
+        worker.failed.connect(self._backup_failed)
+        worker.finished.connect(thread.quit)
+        worker.failed.connect(thread.quit)
+        worker.finished.connect(worker.deleteLater)
+        worker.failed.connect(worker.deleteLater)
+        thread.finished.connect(thread.deleteLater)
+        self._threads.append((thread, worker))
+        thread.start()
+
+    def _backup_progress(self, current, total, filename, status):
+        percent = int(current / total * 100) if total else 100
+        self.progress.setValue(percent)
+        self.activity.setText(f"{status.upper()} · {filename} · {current}/{total}")
+
+    def _backup_finished(self, result):
+        self.start_button.setEnabled(True)
+        self.activity.setText("Proceso finalizado.")
+        self.report_label.setText(
+            f"Copiados y verificados: {result.copied}\nOmitidos: {result.skipped}\nErrores: {result.errors}\nInforme: {result.report_path or 'No disponible'}"
+        )
+        QMessageBox.information(self, "Respaldo finalizado", self.report_label.text())
+
+    def _backup_failed(self, message):
+        self.start_button.setEnabled(True)
+        self.activity.setText("El proceso terminó con un error.")
+        QMessageBox.critical(self, "Error de respaldo", message)
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("USB Backup Heist")
+    window = HeistWindow()
+    window.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
