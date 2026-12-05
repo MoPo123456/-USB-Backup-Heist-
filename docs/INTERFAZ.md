@@ -50,9 +50,11 @@ Se adopta la organización lateral del PDF de referencia, adaptada a las funcion
 
 ### 3. Explorador
 - Vista en árbol de las carpetas seleccionadas.
-- Nombre, tipo y tamaño de archivo.
-- Filtros por tipo de archivo.
-- Exclusiones visibles y comprensibles.
+- Nombre, tipo, tamaño y fecha de modificación.
+- Búsqueda por nombre, insensible a mayúsculas y minúsculas.
+- Pestaña independiente para cada carpeta de origen.
+- La versión actual es de inspección: buscar archivos no los excluye del respaldo.
+- Las exclusiones reales quedan pendientes hasta integrar un plan de selección explícito en el motor y sus pruebas.
 - No se mostrarán archivos de otras cuentas ni contenido al que el usuario no tenga acceso.
 
 ### 4. Destino
@@ -99,4 +101,4 @@ Se reutiliza como guía de organización la secuencia de pantallas del PDF: Inic
 
 ## Estado
 
-Este documento fija la dirección visual y la arquitectura funcional de pantallas. La primera base gráfica ya está implementada con PySide6 como dependencia opcional: navegación inicial, selección de origen, análisis asíncrono, selección de destino, confirmación explícita, ejecución en segundo plano y progreso. El logo original de NoderCode está integrado como recurso empaquetado sin modificar su imagen. La consola se conserva como alternativa independiente. Se añadió una pantalla de bienvenida con fundido de entrada y salida, logo original, nombre del producto y leyenda de marca. La selección de origen carga inicialmente las carpetas comunes disponibles del usuario y descarta el análisis anterior cuando la selección cambia. Los avisos del análisis se presentan en pantalla. Quedan pendientes el explorador avanzado con árbol y filtros, persistencia de configuración, ilustración animada de la persecución y validación local en Windows, macOS y Linux.
+Este documento fija la dirección visual y la arquitectura funcional de pantallas. La base gráfica está implementada con PySide6 como dependencia opcional: navegación, selección de origen, análisis asíncrono, selección de destino, confirmación explícita, ejecución en segundo plano y progreso. El logo original de NoderCode está integrado como recurso empaquetado sin modificar su imagen. La consola se conserva como alternativa independiente. La pantalla de bienvenida incluye fundido de entrada y salida, logo, nombre del producto y leyenda de marca. La selección de origen carga inicialmente las carpetas comunes disponibles del usuario y descarta el análisis anterior cuando la selección cambia. Los avisos del análisis se presentan en pantalla. El Explorador ya ofrece pestañas por carpeta, árbol de archivos, columnas de nombre/tamaño/tipo/fecha y búsqueda recursiva por nombre. Es una vista informativa y no altera el conjunto de archivos que copia el motor. Quedan pendientes las exclusiones reales integradas al motor, persistencia de configuración, ilustración animada de la persecución y validación local en Windows, macOS y Linux.
