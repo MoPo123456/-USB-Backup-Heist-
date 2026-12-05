@@ -28,7 +28,10 @@ def available_sources() -> list[Path]:
     return found
 
 
-def scan_sources(sources: list[Path]) -> ScanResult:
+def scan_sources(
+    sources: list[Path],
+    excluded_paths: list[Path] | None = None,
+) -> ScanResult:
     count = 0
     total = 0
     errors: list[str] = []
@@ -40,6 +43,12 @@ def scan_sources(sources: list[Path]) -> ScanResult:
 
     def record_walk_error(exc: OSError) -> None:
         errors.append(f"Cannot read folder: {exc}")
+
+    excluded: set[Path] = set()
+    for item in excluded_paths or []:
+        resolved = item.resolve()
+        if any(resolved == root or root in resolved.parents for root in roots):
+            excluded.add(resolved)
 
     for root in roots:
         for current, dirs, files in os.walk(
@@ -53,6 +62,9 @@ def scan_sources(sources: list[Path]) -> ScanResult:
             for name in files:
                 path = current_path / name
                 try:
+                    resolved = path.resolve()
+                    if any(resolved == item or item in resolved.parents for item in excluded):
+                        continue
                     if path.is_symlink() or not path.is_file():
                         continue
                     count += 1
