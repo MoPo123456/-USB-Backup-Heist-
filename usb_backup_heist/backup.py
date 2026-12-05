@@ -106,7 +106,11 @@ def run_backup(
             source_root, followlinks=False, onerror=record_walk_error
         ):
             current_path = Path(current)
-            dirs[:] = [d for d in dirs if not (current_path / d).is_symlink()]
+            dirs[:] = [
+                d for d in dirs
+                if not (current_path / d).is_symlink()
+                and not _is_excluded((current_path / d).resolve(), excluded)
+            ]
             for name in files:
                 original = current_path / name
                 temporary: Path | None = None
@@ -114,7 +118,6 @@ def run_backup(
                     if _is_excluded(original.resolve(), excluded):
                         skipped += 1
                         report_lines.append(f"SKIPPED (user excluded): {original}")
-                        notify(original, "excluded")
                         continue
                     if original.is_symlink() or not original.is_file():
                         skipped += 1
