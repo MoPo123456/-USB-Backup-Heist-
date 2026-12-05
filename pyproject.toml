@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "usb-backup-heist"
-version = "0.1.0"
+version = "0.2.0"
 description = "Visible, user-approved cross-platform personal backup utility"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,8 +12,15 @@ license = { text = "All rights reserved" }
 authors = [{ name = "USB Backup Heist contributors" }]
 dependencies = []
 
+[project.optional-dependencies]
+gui = ["PySide6>=6.6"]
+
 [project.scripts]
 usb-backup-heist = "usb_backup_heist.__main__:main"
+usb-backup-heist-gui = "usb_backup_heist.ui.main:main"
 
 [tool.setuptools.packages.find]
 include = ["usb_backup_heist*"]
+
+[tool.setuptools.package-data]
+"usb_backup_heist.ui" = ["assets/*.b64"]
