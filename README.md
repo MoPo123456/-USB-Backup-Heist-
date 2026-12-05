@@ -46,7 +46,9 @@ The original command-line launcher remains available on all supported operating 
 - Unique temporary files and SHA-256 verification of temporary and final copies.
 - Local timestamped reports.
 - Per-file progress callback.
-- Initial PySide6 GUI with source selection, asynchronous scanning, destination selection, explicit confirmation, background backup worker and progress display.
+- PySide6 GUI with source selection, asynchronous scanning, destination selection, explicit confirmation, background backup worker and progress display.
+- File explorer with explicit file/folder exclusions applied to analysis, backup and reports.
+- Local preference persistence for source folders, destination, exclusions and window geometry/state.
 
 ## Safety and privacy
 
@@ -74,7 +76,8 @@ No GitHub Actions are used or required. GUI and engine tests must be run locally
 - [x] Safe copy engine, SHA-256 verification and local report
 - [x] Per-file progress callback
 - [x] First graphical interface and NoderCode brand integration
-- [ ] Complete graphical explorer, filters and settings persistence
+- [x] Graphical explorer, search and functional file/folder exclusions
+- [x] Local settings persistence for sources, destination, exclusions and window state
 - [ ] Improve removable-drive identification on each OS
 - [ ] Local tests on Windows, macOS and Linux
 - [ ] Native portable packages built separately on each OS
