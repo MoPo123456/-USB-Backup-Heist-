@@ -99,4 +99,4 @@ Se reutiliza como guía de organización la secuencia de pantallas del PDF: Inic
 
 ## Estado
 
-Este documento fija la dirección visual y la arquitectura funcional de pantallas. La implementación gráfica queda pendiente de seleccionar e integrar el toolkit multiplataforma con el motor Python existente. Los lanzadores de consola se conservarán como alternativa de compatibilidad.
+Este documento fija la dirección visual y la arquitectura funcional de pantallas. La primera base gráfica ya está implementada con PySide6 como dependencia opcional: navegación inicial, selección de origen, análisis asíncrono, selección de destino, confirmación explícita, ejecución en segundo plano y progreso. El logo original de NoderCode está integrado como recurso empaquetado sin modificar su imagen. La consola se conserva como alternativa independiente. Quedan pendientes el splash animado, el explorador avanzado, filtros, persistencia de configuración y validación local en Windows, macOS y Linux.
