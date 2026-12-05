@@ -89,7 +89,6 @@ class HeistWindow(QMainWindow):
         side.addSpacing(28)
         self.nav = QComboBox()
         self.nav.addItems(["Inicio", "Origen", "Destino", "Respaldo", "Informes", "Configuración"])
-        self.nav.currentIndexChanged.connect(self.pages.setCurrentIndex if hasattr(self, "pages") else self._navigate)
         side.addWidget(self.nav)
         side.addStretch()
         footer = QLabel("AUTHORIZED ACCESS ONLY")
@@ -104,7 +103,6 @@ class HeistWindow(QMainWindow):
         self.pages.addWidget(self._backup_page())
         self.pages.addWidget(self._reports_page())
         self.pages.addWidget(self._settings_page())
-        self.nav.currentIndexChanged.disconnect()
         self.nav.currentIndexChanged.connect(self.pages.setCurrentIndex)
 
         outer.addWidget(sidebar)
