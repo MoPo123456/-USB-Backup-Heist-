@@ -49,7 +49,7 @@ def detect_external_volumes() -> list[Path]:
     for item in candidates:
         try:
             resolved = item.resolve()
-            if resolved.is_dir():
+            if resolved.is_dir() and os.path.ismount(str(resolved)):
                 unique[str(resolved)] = resolved
         except OSError:
             continue
