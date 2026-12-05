@@ -401,6 +401,21 @@ class HeistWindow(QMainWindow):
         self.settings_status.setText("Preferencias restablecidas.")
 
     def _restore_window_state(self):
+        roots = []
+        for index in range(self.source_list.count()):
+            try:
+                roots.append(Path(self.source_list.item(index).text()).resolve())
+            except OSError:
+                continue
+        valid_exclusions = set()
+        for item in self.excluded_paths:
+            try:
+                resolved = item.resolve()
+                if any(resolved == root or root in resolved.parents for root in roots):
+                    valid_exclusions.add(resolved)
+            except OSError:
+                continue
+        self.excluded_paths = valid_exclusions
         geometry = self.settings.value("window_geometry")
         if geometry:
             self.restoreGeometry(geometry)
