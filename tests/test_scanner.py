@@ -16,6 +16,21 @@ class ScannerTests(unittest.TestCase):
             self.assertEqual(result.total_bytes, 5)
             self.assertEqual(result.errors, [])
 
+    def test_scan_excludes_file_and_directory_from_totals(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "Documents"
+            (root / "private").mkdir(parents=True)
+            (root / "keep.txt").write_text("1234", encoding="utf-8")
+            secret = root / "secret.txt"
+            secret.write_text("123456", encoding="utf-8")
+            (root / "private" / "note.txt").write_text("12345678", encoding="utf-8")
+
+            result = scan_sources([root], excluded_paths=[secret, root / "private"])
+
+            self.assertEqual(result.file_count, 1)
+            self.assertEqual(result.total_bytes, 4)
+            self.assertEqual(result.errors, [])
+
     def test_missing_source_is_reported(self):
         with tempfile.TemporaryDirectory() as temp:
             missing = Path(temp) / "missing"
