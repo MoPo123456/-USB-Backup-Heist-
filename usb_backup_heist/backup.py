@@ -88,7 +88,12 @@ def run_backup(
         f"Created: {datetime.now().astimezone().isoformat(timespec='seconds')}",
         f"Destination: {destination}",
         "",
+        "User exclusions:",
     ]
+    report_lines.extend(f"EXCLUDED BY USER: {item}" for item in sorted(excluded, key=str))
+    if not excluded:
+        report_lines.append("(none)")
+    report_lines.append("")
 
     def notify(path: Path, status: str) -> None:
         nonlocal processed
