@@ -58,6 +58,11 @@ def scan_sources(
             dirs[:] = [
                 name for name in dirs
                 if not (current_path / name).is_symlink()
+                and not any(
+                    (current_path / name).resolve() == item
+                    or item in (current_path / name).resolve().parents
+                    for item in excluded
+                )
             ]
             for name in files:
                 path = current_path / name
