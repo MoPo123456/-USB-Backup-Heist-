@@ -3,12 +3,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, Signal, Qt
+from PySide6.QtCore import QObject, QThread, Signal, Qt, QDir, QSortFilterProxyModel
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
     QListWidget, QMainWindow, QMessageBox, QProgressBar, QPushButton,
-    QStackedWidget, QVBoxLayout, QWidget
+    QStackedWidget, QVBoxLayout, QWidget, QFileSystemModel, QTreeView,
+    QTabWidget, QLineEdit
 )
 
 from ..backup import run_backup
@@ -88,7 +89,7 @@ class HeistWindow(QMainWindow):
         side.addWidget(QLabel("Powered by NoderCode"), alignment=Qt.AlignCenter)
         side.addSpacing(28)
         self.nav = QComboBox()
-        self.nav.addItems(["Inicio", "Origen", "Destino", "Respaldo", "Informes", "Configuración"])
+        self.nav.addItems(["Inicio", "Origen", "Explorador", "Destino", "Respaldo", "Informes", "Configuración"])
         side.addWidget(self.nav)
         side.addStretch()
         footer = QLabel("AUTHORIZED ACCESS ONLY")
@@ -99,6 +100,7 @@ class HeistWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.pages.addWidget(self._home_page())
         self.pages.addWidget(self._source_page())
+        self.pages.addWidget(self._explorer_page())
         self.pages.addWidget(self._destination_page())
         self.pages.addWidget(self._backup_page())
         self.pages.addWidget(self._reports_page())
@@ -178,6 +180,75 @@ class HeistWindow(QMainWindow):
         layout.addWidget(self.scan_label)
         return page
 
+    def _explorer_page(self):
+        page, layout = self._page(
+            "Explorador de archivos",
+            "Inspecciona el contenido de cada carpeta de origen antes de crear el respaldo."
+        )
+        self.explorer_filter = QLineEdit()
+        self.explorer_filter.setPlaceholderText("Buscar por nombre de archivo o carpeta…")
+        self.explorer_filter.textChanged.connect(self._filter_explorer)
+        layout.addWidget(self.explorer_filter)
+        notice = QLabel(
+            "Vista informativa: el respaldo incluye el contenido completo de las carpetas "
+            "de origen seleccionadas. La búsqueda no excluye archivos."
+        )
+        notice.setWordWrap(True)
+        notice.setStyleSheet(
+            "color:#d8e9ce; background:#202c23; border:1px solid #40563f; "
+            "border-radius:8px; padding:10px;"
+        )
+        layout.addWidget(notice)
+        self.explorer_tabs = QTabWidget()
+        layout.addWidget(self.explorer_tabs, 1)
+        self._refresh_explorer()
+        return page
+
+    def _filter_explorer(self, text):
+        for proxy in getattr(self, "_explorer_proxies", []):
+            proxy.setFilterFixedString(text)
+
+    def _refresh_explorer(self):
+        if not hasattr(self, "explorer_tabs"):
+            return
+        self.explorer_tabs.clear()
+        self._explorer_proxies = []
+        sources = list(self.sources)
+        if not sources:
+            empty = QLabel("Agrega una carpeta en Origen para explorar su contenido.")
+            empty.setAlignment(Qt.AlignCenter)
+            self.explorer_tabs.addTab(empty, "Sin carpetas")
+            return
+
+        for source in sources:
+            if not source.is_dir():
+                continue
+            model = QFileSystemModel(self)
+            model.setFilter(QDir.AllEntries | QDir.NoDotAndDotDot)
+            model.setRootPath(str(source))
+            proxy = QSortFilterProxyModel(self)
+            proxy.setSourceModel(model)
+            proxy.setFilterCaseSensitivity(Qt.CaseInsensitive)
+            proxy.setFilterKeyColumn(0)
+            proxy.setRecursiveFilteringEnabled(True)
+            view = QTreeView()
+            view.setModel(proxy)
+            source_index = model.index(str(source))
+            view.setRootIndex(proxy.mapFromSource(source_index))
+            view.setSortingEnabled(True)
+            view.setAlternatingRowColors(True)
+            view.setColumnWidth(0, 340)
+            view.setColumnWidth(1, 105)
+            view.setColumnWidth(2, 130)
+            view.setColumnWidth(3, 155)
+            self._explorer_proxies.append(proxy)
+            self.explorer_tabs.addTab(view, source.name or str(source))
+
+        if self.explorer_tabs.count() == 0:
+            empty = QLabel("No hay carpetas de origen accesibles para explorar.")
+            empty.setAlignment(Qt.AlignCenter)
+            self.explorer_tabs.addTab(empty, "Sin acceso")
+
     def _destination_page(self):
         page, layout = self._page("02 · Destino", "Selecciona manualmente la carpeta de destino. Comprueba que corresponde a tu USB.")
         self.drive_combo = QComboBox()
@@ -230,6 +301,7 @@ class HeistWindow(QMainWindow):
         self.scan_result = None
         self.scan_label.setText("La selección cambió. Vuelve a analizar las carpetas.")
         self.home_status.setText("Estado: selección pendiente de análisis.")
+        self._refresh_explorer()
 
     def _remove_source(self):
         row = self.source_list.currentRow()
