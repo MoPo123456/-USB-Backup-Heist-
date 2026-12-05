@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 
 from ..backup import run_backup
 from ..paths import validate_sources, validate_destination
-from ..scanner import scan_sources
+from ..scanner import available_sources, scan_sources
 from ..usb_detector import detect_external_volumes
 
 
@@ -161,12 +161,15 @@ class HeistWindow(QMainWindow):
     def _source_page(self):
         page, layout = self._page("01 · Origen", "Elige explícitamente las carpetas personales que deseas respaldar.")
         self.source_list = QListWidget()
+        for folder in available_sources():
+            self.source_list.addItem(str(folder))
+        self.sources = [Path(self.source_list.item(i).text()) for i in range(self.source_list.count())]
         layout.addWidget(self.source_list, 1)
         row = QHBoxLayout()
         add = QPushButton("Agregar carpeta")
         add.clicked.connect(self._add_source)
         remove = QPushButton("Quitar seleccionada")
-        remove.clicked.connect(lambda: self.source_list.takeItem(self.source_list.currentRow()) if self.source_list.currentRow() >= 0 else None)
+        remove.clicked.connect(self._remove_source)
         scan = QPushButton("Analizar selección")
         scan.clicked.connect(self._scan)
         row.addWidget(add); row.addWidget(remove); row.addWidget(scan)
@@ -222,14 +225,25 @@ class HeistWindow(QMainWindow):
         if hasattr(self, "pages"):
             self.pages.setCurrentIndex(index)
 
+    def _selection_changed(self):
+        self.sources = [Path(self.source_list.item(i).text()) for i in range(self.source_list.count())]
+        self.scan_result = None
+        self.scan_label.setText("La selección cambió. Vuelve a analizar las carpetas.")
+        self.home_status.setText("Estado: selección pendiente de análisis.")
+
+    def _remove_source(self):
+        row = self.source_list.currentRow()
+        if row >= 0:
+            self.source_list.takeItem(row)
+            self._selection_changed()
+
     def _add_source(self):
         path = QFileDialog.getExistingDirectory(self, "Seleccionar carpeta de origen", str(Path.home()))
         if path:
             existing = {self.source_list.item(i).text() for i in range(self.source_list.count())}
             if path not in existing:
                 self.source_list.addItem(path)
-                self.sources = [Path(self.source_list.item(i).text()) for i in range(self.source_list.count())]
-                self.scan_result = None
+                self._selection_changed()
 
     def _scan(self):
         self.sources = [Path(self.source_list.item(i).text()) for i in range(self.source_list.count())]
@@ -254,6 +268,8 @@ class HeistWindow(QMainWindow):
         self.scan_result = result
         self.scan_label.setText(f"{result.file_count} archivos · {result.total_bytes / (1024**2):.2f} MiB · {len(result.errors)} advertencias")
         self.home_status.setText(f"Origen analizado: {result.file_count} archivos encontrados.")
+        if result.errors:
+            QMessageBox.warning(self, "Análisis con advertencias", "\\n".join(result.errors[:8]))
 
     def _refresh_drives(self):
         self.drive_combo.clear()
@@ -330,10 +346,15 @@ class HeistWindow(QMainWindow):
 
 
 def main():
+    from .splash import WelcomeSplash
+
     app = QApplication(sys.argv)
     app.setApplicationName("USB Backup Heist")
     window = HeistWindow()
-    window.show()
+    splash = WelcomeSplash()
+    splash.completed.connect(window.show)
+    splash.completed.connect(splash.close)
+    splash.show()
     sys.exit(app.exec())
 
 
