@@ -44,7 +44,7 @@ The original command-line launcher remains available on all supported operating 
 - Destination space checks in the CLI.
 - Copy without overwriting existing files.
 - Unique temporary files and SHA-256 verification of temporary and final copies.
-- Local timestamped reports.
+- Local timestamped reports, including the explicit list of user-defined exclusions.
 - Per-file progress callback.
 - PySide6 GUI with source selection, asynchronous scanning, destination selection, explicit confirmation, background backup worker and progress display.
 - File explorer with explicit file/folder exclusions applied to analysis, backup and reports.
