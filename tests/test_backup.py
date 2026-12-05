@@ -93,12 +93,14 @@ class BackupTests(unittest.TestCase):
             )
 
             self.assertEqual(result.copied, 1)
-            self.assertEqual(result.skipped, 2)
+            self.assertEqual(result.skipped, 1)
             self.assertTrue((target / "Documents" / "keep.txt").exists())
             self.assertFalse((target / "Documents" / "secret.txt").exists())
             self.assertFalse((target / "Documents" / "private").exists())
             report = result.report_path.read_text(encoding="utf-8")
             self.assertIn("SKIPPED (user excluded)", report)
+            self.assertIn(f"EXCLUDED BY USER: {excluded_file.resolve()}", report)
+            self.assertIn(f"EXCLUDED BY USER: {(source / 'private').resolve()}", report)
 
     def test_rejects_destination_inside_source(self):
         with tempfile.TemporaryDirectory() as temp:
