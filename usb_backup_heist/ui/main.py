@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, Signal, Qt, QDir, QSortFilterProxyModel
+from PySide6.QtCore import QObject, QThread, Signal, Qt, QDir, QSortFilterProxyModel, QSettings
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
@@ -59,13 +59,18 @@ class HeistWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("USB Backup Heist — NoderCode")
         self.resize(1120, 720)
-        self.sources = []
+        self.settings = QSettings("NoderCode", "USBBackupHeist")
+        self.sources = [Path(item) for item in self.settings.value("sources", [], type=list)]
         self.scan_result = None
-        self.destination = None
-        self.excluded_paths = set()
+        saved_destination = self.settings.value("destination", "", type=str)
+        self.destination = Path(saved_destination) if saved_destination else None
+        self.excluded_paths = {
+            Path(item) for item in self.settings.value("excluded_paths", [], type=list)
+        }
         self._threads = []
         self._build()
         self._refresh_drives()
+        self._restore_window_state()
 
     def _build(self):
         root = QWidget()
@@ -167,7 +172,8 @@ class HeistWindow(QMainWindow):
     def _source_page(self):
         page, layout = self._page("01 · Origen", "Elige explícitamente las carpetas personales que deseas respaldar.")
         self.source_list = QListWidget()
-        for folder in available_sources():
+        initial_sources = self.sources or available_sources()
+        for folder in initial_sources:
             self.source_list.addItem(str(folder))
         self.sources = [Path(self.source_list.item(i).text()) for i in range(self.source_list.count())]
         layout.addWidget(self.source_list, 1)
@@ -194,8 +200,8 @@ class HeistWindow(QMainWindow):
         self.explorer_filter.textChanged.connect(self._filter_explorer)
         layout.addWidget(self.explorer_filter)
         notice = QLabel(
-            "Vista informativa: el respaldo incluye el contenido completo de las carpetas "
-            "de origen seleccionadas. La búsqueda no excluye archivos."
+            "Selecciona archivos o carpetas y usa «Excluir elemento seleccionado» para "
+            "retirarlos del análisis y del respaldo. La búsqueda solo filtra la vista."
         )
         notice.setWordWrap(True)
         notice.setStyleSheet(
@@ -244,6 +250,7 @@ class HeistWindow(QMainWindow):
             return
         self.excluded_paths.add(path)
         self._refresh_exclusion_list()
+        self._save_settings()
         self._invalidate_analysis("Las exclusiones cambiaron. Vuelve a analizar el plan.")
 
     def _include_selected_exclusion(self):
@@ -252,6 +259,7 @@ class HeistWindow(QMainWindow):
             return
         self.excluded_paths.discard(Path(item.text()))
         self._refresh_exclusion_list()
+        self._save_settings()
         self._invalidate_analysis("Las exclusiones cambiaron. Vuelve a analizar el plan.")
 
     def _invalidate_analysis(self, message):
@@ -338,11 +346,78 @@ class HeistWindow(QMainWindow):
         return page
 
     def _settings_page(self):
-        page, layout = self._page("Configuración", "Versión inicial: operación local, sin telemetría ni tareas en segundo plano.")
+        page, layout = self._page(
+            "Configuración",
+            "Tus preferencias se guardan localmente en el perfil del sistema. No se envían a ningún servidor."
+        )
         layout.addWidget(QLabel("Política activa: no sobrescribir · SHA-256 · enlaces simbólicos omitidos"))
-        layout.addWidget(QLabel("Los controles de pausa y cancelación se incorporarán cuando el motor garantice una interrupción segura."))
+        self.settings_status = QLabel("Preferencias locales listas.")
+        layout.addWidget(self.settings_status)
+        save = QPushButton("Guardar preferencias ahora")
+        save.clicked.connect(self._save_settings)
+        reset = QPushButton("Restablecer preferencias")
+        reset.clicked.connect(self._reset_settings)
+        layout.addWidget(save)
+        layout.addWidget(reset)
+        layout.addWidget(QLabel(
+            "Se guardan las carpetas de origen, el destino, las exclusiones y el tamaño/posición de la ventana."
+        ))
         layout.addStretch()
         return page
+
+    def _save_settings(self):
+        if hasattr(self, "source_list"):
+            sources = [self.source_list.item(i).text() for i in range(self.source_list.count())]
+        else:
+            sources = [str(item) for item in self.sources]
+        self.settings.setValue("sources", sources)
+        self.settings.setValue("destination", str(self.destination) if self.destination else "")
+        self.settings.setValue("excluded_paths", [str(item) for item in sorted(self.excluded_paths, key=str)])
+        self.settings.sync()
+        if hasattr(self, "settings_status"):
+            self.settings_status.setText("Preferencias guardadas localmente.")
+
+    def _reset_settings(self):
+        answer = QMessageBox.question(
+            self, "Restablecer preferencias",
+            "Se borrarán las preferencias guardadas. No se eliminarán archivos ni respaldos. ¿Continuar?"
+        )
+        if answer != QMessageBox.Yes:
+            return
+        self.settings.clear()
+        self.settings.sync()
+        self.sources = available_sources()
+        self.destination = None
+        self.excluded_paths.clear()
+        self.source_list.clear()
+        for folder in self.sources:
+            self.source_list.addItem(str(folder))
+        self.destination_label.setText("Destino no seleccionado.")
+        self._refresh_exclusion_list()
+        self._refresh_explorer()
+        self._invalidate_analysis("Preferencias restablecidas. Analiza nuevamente las carpetas.")
+        self.settings_status.setText("Preferencias restablecidas.")
+
+    def _restore_window_state(self):
+        geometry = self.settings.value("window_geometry")
+        if geometry:
+            self.restoreGeometry(geometry)
+        state = self.settings.value("window_state")
+        if state:
+            self.restoreState(state)
+        if self.destination and hasattr(self, "destination_label"):
+            self.destination_label.setText(str(self.destination))
+            if self.drive_combo.findText(str(self.destination)) < 0:
+                self.drive_combo.addItem(str(self.destination), str(self.destination))
+            self.drive_combo.setCurrentText(str(self.destination))
+        self._refresh_exclusion_list()
+
+    def closeEvent(self, event):
+        self._save_settings()
+        self.settings.setValue("window_geometry", self.saveGeometry())
+        self.settings.setValue("window_state", self.saveState())
+        self.settings.sync()
+        super().closeEvent(event)
 
     def _navigate(self, index):
         if hasattr(self, "pages"):
@@ -359,6 +434,7 @@ class HeistWindow(QMainWindow):
         }
         self._refresh_exclusion_list()
         self._refresh_explorer()
+        self._save_settings()
 
     def _remove_source(self):
         row = self.source_list.currentRow()
@@ -418,6 +494,7 @@ class HeistWindow(QMainWindow):
         if path:
             self.destination = Path(path)
             self.destination_label.setText(str(self.destination))
+            self._save_settings()
             if self.drive_combo.findText(path) < 0:
                 self.drive_combo.addItem(path, path)
             self.drive_combo.setCurrentText(path)
