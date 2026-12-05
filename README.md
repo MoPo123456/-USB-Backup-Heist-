@@ -37,6 +37,14 @@ usb-backup-heist-gui
 
 The original command-line launcher remains available on all supported operating systems.
 
+### Portable launchers
+
+From the extracted repository folder, double-click `BACKUP.bat` on Windows, `BACKUP.command` on macOS, or run `./BACKUP.sh` on Linux. These launchers verify that Python 3.10+ is available.
+
+For the optional GUI, use `BACKUP_GUI.bat`, `BACKUP_GUI.command`, or `./BACKUP_GUI.sh` after installing PySide6. See [docs/PORTABLE.md](docs/PORTABLE.md).
+
+These are portable project launchers, not standalone executables: Python must already be installed. Self-contained native packages remain a separate roadmap item.
+
 ## Current features
 
 - Explicit source-folder selection and validation.
@@ -80,7 +88,8 @@ No GitHub Actions are used or required. GUI and engine tests must be run locally
 - [x] Local settings persistence for sources, destination, exclusions and window state
 - [ ] Improve removable-drive identification on each OS
 - [ ] Local tests on Windows, macOS and Linux
-- [ ] Native portable packages built separately on each OS
+- [x] Portable CLI and optional GUI launchers with Python/dependency checks
+- [ ] Native standalone packages built and validated separately on each OS
 
 ## License
 
