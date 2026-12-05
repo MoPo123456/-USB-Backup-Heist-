@@ -21,12 +21,13 @@ from ..usb_detector import detect_external_volumes
 class ScanWorker(QObject):
     finished = Signal(object)
 
-    def __init__(self, sources):
+    def __init__(self, sources, excluded_paths):
         super().__init__()
         self.sources = sources
+        self.excluded_paths = excluded_paths
 
     def run(self):
-        self.finished.emit(scan_sources(self.sources))
+        self.finished.emit(scan_sources(self.sources, self.excluded_paths))
 
 
 class BackupWorker(QObject):
@@ -34,9 +35,10 @@ class BackupWorker(QObject):
     finished = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, sources, destination, total):
+    def __init__(self, sources, destination, total, excluded_paths):
         super().__init__()
         self.sources, self.destination, self.total = sources, destination, total
+        self.excluded_paths = excluded_paths
 
     def run(self):
         try:
@@ -44,7 +46,8 @@ class BackupWorker(QObject):
                 self.progress.emit(current, total, path.name, status)
             result = run_backup(
                 self.sources, self.destination,
-                progress_callback=report, total_files=self.total
+                progress_callback=report, total_files=self.total,
+                excluded_paths=self.excluded_paths
             )
             self.finished.emit(result)
         except Exception as exc:
@@ -59,6 +62,7 @@ class HeistWindow(QMainWindow):
         self.sources = []
         self.scan_result = None
         self.destination = None
+        self.excluded_paths = set()
         self._threads = []
         self._build()
         self._refresh_drives()
@@ -201,6 +205,18 @@ class HeistWindow(QMainWindow):
         layout.addWidget(notice)
         self.explorer_tabs = QTabWidget()
         layout.addWidget(self.explorer_tabs, 1)
+        controls = QHBoxLayout()
+        exclude = QPushButton("Excluir elemento seleccionado")
+        exclude.clicked.connect(self._exclude_explorer_selection)
+        include = QPushButton("Quitar exclusión")
+        include.clicked.connect(self._include_selected_exclusion)
+        controls.addWidget(exclude)
+        controls.addWidget(include)
+        layout.addLayout(controls)
+        self.exclusion_list = QListWidget()
+        self.exclusion_list.setMaximumHeight(110)
+        layout.addWidget(QLabel("Exclusiones activas"))
+        layout.addWidget(self.exclusion_list)
         self._refresh_explorer()
         return page
 
@@ -208,6 +224,42 @@ class HeistWindow(QMainWindow):
         for proxy in getattr(self, "_explorer_proxies", []):
             proxy.setFilterFixedString(text)
 
+    def _refresh_exclusion_list(self):
+        if not hasattr(self, "exclusion_list"):
+            return
+        self.exclusion_list.clear()
+        for path in sorted(self.excluded_paths, key=lambda item: str(item).casefold()):
+            self.exclusion_list.addItem(str(path))
+
+    def _exclude_explorer_selection(self):
+        view = self.explorer_tabs.currentWidget()
+        if not isinstance(view, QTreeView) or not view.currentIndex().isValid():
+            QMessageBox.information(self, "Explorador", "Selecciona primero un archivo o carpeta.")
+            return
+        proxy = view.model()
+        source_index = proxy.mapToSource(view.currentIndex())
+        path = Path(view.model().sourceModel().filePath(source_index)).resolve()
+        if not any(path == root or root in path.parents for root in self.sources):
+            QMessageBox.warning(self, "Exclusión no válida", "Solo puedes excluir elementos dentro de las carpetas de origen.")
+            return
+        self.excluded_paths.add(path)
+        self._refresh_exclusion_list()
+        self._invalidate_analysis("Las exclusiones cambiaron. Vuelve a analizar el plan.")
+
+    def _include_selected_exclusion(self):
+        item = self.exclusion_list.currentItem()
+        if item is None:
+            return
+        self.excluded_paths.discard(Path(item.text()))
+        self._refresh_exclusion_list()
+        self._invalidate_analysis("Las exclusiones cambiaron. Vuelve a analizar el plan.")
+
+    def _invalidate_analysis(self, message):
+        self.scan_result = None
+        if hasattr(self, "scan_label"):
+            self.scan_label.setText(message)
+        if hasattr(self, "home_status"):
+            self.home_status.setText("Estado: análisis pendiente.")
     def _refresh_explorer(self):
         if not hasattr(self, "explorer_tabs"):
             return
@@ -301,6 +353,11 @@ class HeistWindow(QMainWindow):
         self.scan_result = None
         self.scan_label.setText("La selección cambió. Vuelve a analizar las carpetas.")
         self.home_status.setText("Estado: selección pendiente de análisis.")
+        self.excluded_paths = {
+            item for item in self.excluded_paths
+            if any(item == root or root in item.parents for root in self.sources)
+        }
+        self._refresh_exclusion_list()
         self._refresh_explorer()
 
     def _remove_source(self):
@@ -326,7 +383,7 @@ class HeistWindow(QMainWindow):
             return
         self.scan_label.setText("Analizando carpetas…")
         thread = QThread()
-        worker = ScanWorker(self.sources)
+        worker = ScanWorker(self.sources, list(self.excluded_paths))
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         worker.finished.connect(self._scan_finished)
@@ -338,7 +395,13 @@ class HeistWindow(QMainWindow):
 
     def _scan_finished(self, result):
         self.scan_result = result
-        self.scan_label.setText(f"{result.file_count} archivos · {result.total_bytes / (1024**2):.2f} MiB · {len(result.errors)} advertencias")
+        self.scan_label.setText(f"{result.file_count} archivos incluidos · {result.total_bytes / (1024**2):.2f} MiB · {len(result.errors)} advertencias")
+        self.plan_label.setText(
+            "Origen: " + ", ".join(str(p) for p in self.sources)
+            + f"\\nDestino: {self.destination or '—'}"
+            + f"\\nArchivos incluidos: {result.file_count}"
+            + f"\\nExclusiones: {len(self.excluded_paths)}"
+        )
         self.home_status.setText(f"Origen analizado: {result.file_count} archivos encontrados.")
         if result.errors:
             QMessageBox.warning(self, "Análisis con advertencias", "\\n".join(result.errors[:8]))
@@ -384,7 +447,10 @@ class HeistWindow(QMainWindow):
         self.progress.setValue(0)
         self.activity.setText("Respaldo en curso…")
         thread = QThread()
-        worker = BackupWorker(self.sources, self.destination, self.scan_result.file_count)
+        worker = BackupWorker(
+            self.sources, self.destination, self.scan_result.file_count,
+            list(self.excluded_paths)
+        )
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         worker.progress.connect(self._backup_progress)
