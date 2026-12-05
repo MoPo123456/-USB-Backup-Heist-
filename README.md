@@ -4,53 +4,59 @@ A portable, cross-platform personal backup utility for Windows, macOS and Linux.
 
 ## Current status
 
-**Foundation / MVP in progress.** The first implementation is a Python command-line application. It does not upload data, run in the background, elevate privileges, or inspect other users' profiles.
+**Foundation + first graphical interface in progress.** The Python engine remains shared by the command-line and graphical editions.
 
 ## Requirements
 
 - Python 3.10 or newer
-- A writable external drive or other backup destination
-- No third-party Python packages are required for the initial version
+- A writable destination folder or external drive
+- CLI: no third-party runtime packages
+- GUI: optional PySide6
 
 ## Run
 
-From the repository root:
-
-- **Windows:** double-click `BACKUP.bat`
-- **macOS:** run `bash BACKUP.command` from Terminal
-- **Linux:** run `bash BACKUP.sh`
-
-Alternatively:
+### Command line
 
 ```bash
 python -m usb_backup_heist
 ```
 
+### Graphical interface
+
+Install the optional GUI dependency:
+
+```bash
+python -m pip install -e ".[gui]"
+```
+
+Then launch:
+
+```bash
+usb-backup-heist-gui
+```
+
+The original command-line launcher remains available on all supported operating systems.
+
 ## Current features
 
-1. Lists common personal folders in the current user's home directory.
-2. Allows adding another folder by entering its full path.
-3. Rejects duplicate, nested, missing, symbolic-link, and same-name source folders that could collide in the backup.
-4. Shows likely mounted external volumes as hints; the user must identify the correct destination.
-5. Displays available destination space and warns if the estimate is insufficient.
-6. Requires the user to review the operation and type `BACKUP` before copying.
-7. Copies regular files without overwriting existing files.
-8. Skips symbolic links and records filesystem errors.
-9. Uses uniquely created temporary files and verifies temporary and final copies with SHA-256.
-10. Displays per-file progress in the terminal and supports a callback for a future graphical interface.
-11. Writes a timestamped local report inside the backup destination.
-
-The destination is never guessed and no copy begins until the user confirms the plan.
+- Explicit source-folder selection and validation.
+- Hints for likely mounted external volumes; the user must verify the destination.
+- Destination space checks in the CLI.
+- Copy without overwriting existing files.
+- Unique temporary files and SHA-256 verification of temporary and final copies.
+- Local timestamped reports.
+- Per-file progress callback.
+- Initial PySide6 GUI with source selection, asynchronous scanning, destination selection, explicit confirmation, background backup worker and progress display.
 
 ## Safety and privacy
 
 - No network access or telemetry.
 - No stealth, persistence, autorun installation, privilege escalation, or credential collection.
 - Only folders explicitly selected by the current user are considered.
-- Symbolic links are skipped to avoid unexpectedly following paths outside selected folders.
+- Symbolic links are skipped.
 - Existing destination files are never overwritten.
-- The destination must be separate from selected source folders; it cannot be their parent or child.
-- Review the selected folders and destination before confirming. Backups can contain sensitive personal information.
+- The destination must be separate from selected source folders.
+- Backups can contain sensitive personal information; verify source and destination before confirming.
 
 ## Development and tests
 
@@ -60,18 +66,16 @@ Run locally:
 python -m unittest discover -s tests -v
 ```
 
-No GitHub Actions are used or required. Tests must be run locally on each supported operating system before claiming platform compatibility.
+No GitHub Actions are used or required. GUI and engine tests must be run locally on each supported operating system before claiming platform compatibility.
 
 ## Roadmap
 
 - [x] Cross-platform Python project foundation
-- [x] Explicit folder selection and destination confirmation
-- [x] Custom folder selection and path validation
-- [x] Copy without overwriting, SHA-256 verification and report
-- [x] Initial external-volume discovery hints
+- [x] Safe copy engine, SHA-256 verification and local report
 - [x] Per-file progress callback
-- [ ] More reliable removable-drive identification on each OS
-- [ ] Themed interactive interface and animation (awaiting design reference)
+- [x] First graphical interface and NoderCode brand integration
+- [ ] Complete graphical explorer, filters and settings persistence
+- [ ] Improve removable-drive identification on each OS
 - [ ] Local tests on Windows, macOS and Linux
 - [ ] Native portable packages built separately on each OS
 
