@@ -45,6 +45,10 @@ For the optional GUI, use `BACKUP_GUI.bat`, `BACKUP_GUI.command`, or `./BACKUP_G
 
 These are portable project launchers, not standalone executables: Python must already be installed. Self-contained native packages remain a separate roadmap item.
 
+### Standalone packages (manual local build)
+
+For self-contained output, install the local build tool and follow [docs/BUILD.md](docs/BUILD.md). PyInstaller packages must be built and tested separately on Windows, macOS and Linux. No GitHub Actions are used.
+
 ## Current features
 
 - Explicit source-folder selection and validation.
@@ -89,7 +93,7 @@ No GitHub Actions are used or required. GUI and engine tests must be run locally
 - [ ] Improve removable-drive identification on each OS
 - [ ] Local tests on Windows, macOS and Linux
 - [x] Portable CLI and optional GUI launchers with Python/dependency checks
-- [ ] Native standalone packages built and validated separately on each OS
+- [x] Local PyInstaller entry points and manual build guide added; native packages still require per-OS builds and validation
 
 ## License
 
