@@ -73,6 +73,33 @@ class BackupTests(unittest.TestCase):
             self.assertFalse(any(out.glob("*.usb-backup-heist.tmp")))
             self.assertFalse(any(out.glob(".*.usb-backup-heist.tmp")))
 
+    def test_excludes_selected_file_and_nested_folder(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "Documents"
+            target = base / "USB"
+            (source / "private").mkdir(parents=True)
+            target.mkdir()
+            keep = source / "keep.txt"
+            excluded_file = source / "secret.txt"
+            excluded_folder_file = source / "private" / "note.txt"
+            keep.write_text("keep", encoding="utf-8")
+            excluded_file.write_text("secret", encoding="utf-8")
+            excluded_folder_file.write_text("private", encoding="utf-8")
+
+            result = run_backup(
+                [source], target,
+                excluded_paths=[excluded_file, source / "private"]
+            )
+
+            self.assertEqual(result.copied, 1)
+            self.assertEqual(result.skipped, 2)
+            self.assertTrue((target / "Documents" / "keep.txt").exists())
+            self.assertFalse((target / "Documents" / "secret.txt").exists())
+            self.assertFalse((target / "Documents" / "private").exists())
+            report = result.report_path.read_text(encoding="utf-8")
+            self.assertIn("SKIPPED (user excluded)", report)
+
     def test_rejects_destination_inside_source(self):
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "Documents"
