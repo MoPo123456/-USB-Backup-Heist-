@@ -123,6 +123,7 @@ def run_backup(
                     if _is_excluded(original.resolve(), excluded):
                         skipped += 1
                         report_lines.append(f"SKIPPED (user excluded): {original}")
+                        notify(original, "skipped")
                         continue
                     if original.is_symlink() or not original.is_file():
                         skipped += 1
