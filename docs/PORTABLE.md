@@ -6,7 +6,7 @@ USB Backup Heist currently ships as a portable Python project folder. Extract or
 
 - Python 3.10 or newer.
 - CLI: Python standard library only; no third-party packages required.
-- GUI: optional PySide6 dependency.
+- GUI: optional PySide6 dependency. Install with `python -m pip install -r requirements-gui.txt` or `python -m pip install -e ".[gui]"`.
 
 The launchers check the Python version before starting and print a clear diagnostic if the interpreter is missing or too old.
 
@@ -18,14 +18,20 @@ The launchers check the Python version before starting and print a clear diagnos
 | macOS | `BACKUP.command` |
 | Linux | `BACKUP.sh` |
 
-On Linux, if execution permission is missing, run `chmod +x BACKUP.sh` once, then launch it.
+On macOS/Linux, if execution permission is missing, run this once from the repository root:
+
+```bash
+chmod +x BACKUP.sh BACKUP.command BACKUP_GUI.sh BACKUP_GUI.command
+```
+
+Then launch the appropriate script. macOS may also require allowing the downloaded command file to run in Finder or launching it from Terminal, depending on system security settings.
 
 ## Graphical edition
 
 Install the optional GUI dependency once:
 
 ```bash
-python -m pip install -e ".[gui]"
+python -m pip install -r requirements-gui.txt
 ```
 
 Then use:
@@ -38,8 +44,8 @@ Then use:
 
 The GUI launchers check for PySide6 and explain how to install it if missing.
 
-## Important distinction
+## Standalone packages
 
-These launchers are portable entry points, not self-contained executables. They require a compatible Python installation on the computer. Native standalone packages for Windows, macOS and Linux are a later milestone and must be built and validated separately on each operating system.
+The project includes local PyInstaller entry points. See [BUILD.md](BUILD.md) for manual build instructions. Native packages must be built and validated separately on each target operating system; the repository launchers themselves are not standalone executables.
 
 No launcher installs itself, adds startup tasks, requests administrator privileges, or copies data automatically. A backup still requires the user's explicit confirmation inside the application.
