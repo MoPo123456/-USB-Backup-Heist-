@@ -120,5 +120,30 @@ class BackupTests(unittest.TestCase):
                 run_backup([source], base)
 
 
+    def test_copy_error_is_reported_and_temporary_file_is_cleaned(self):
+        from unittest.mock import patch
+        import shutil
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "Documents"
+            target = base / "USB"
+            source.mkdir()
+            target.mkdir()
+            (source / "broken.txt").write_text("data", encoding="utf-8")
+
+            with patch("usb_backup_heist.backup.shutil.copy2", side_effect=OSError("simulated read error")):
+                result = run_backup([source], target)
+
+            output = target / "Documents"
+            self.assertEqual(result.copied, 0)
+            self.assertEqual(result.errors, 1)
+            self.assertFalse(output.exists() and any(output.iterdir()))
+            self.assertFalse(list(target.rglob("*.usb-backup-heist.tmp")))
+            self.assertIsNotNone(result.report_path)
+            self.assertIn("simulated read error", result.report_path.read_text(encoding="utf-8"))
+
+
+
 if __name__ == "__main__":
     unittest.main()
