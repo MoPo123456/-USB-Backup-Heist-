@@ -122,8 +122,6 @@ class BackupTests(unittest.TestCase):
 
     def test_copy_error_is_reported_and_temporary_file_is_cleaned(self):
         from unittest.mock import patch
-        import shutil
-
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             source = base / "Documents"
