@@ -9,6 +9,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
+from .paths import validate_sources, validate_destination
+
 
 @dataclass
 class BackupResult:
