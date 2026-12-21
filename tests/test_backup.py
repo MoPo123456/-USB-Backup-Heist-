@@ -194,5 +194,57 @@ class BackupTests(unittest.TestCase):
             report = result.report_path.read_text(encoding="utf-8")
             self.assertIn("simulated UI error", report)
 
+
+    def test_publish_fallback_copies_without_overwriting(self):
+        from unittest.mock import patch
+        from usb_backup_heist.backup import _publish_without_overwrite
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            temporary = base / "verified.tmp"
+            target = base / "final.bin"
+            temporary.write_bytes(b"verified payload")
+
+            with patch("usb_backup_heist.backup.os.link", side_effect=OSError("hard links unavailable")):
+                self.assertTrue(_publish_without_overwrite(temporary, target))
+
+            self.assertEqual(target.read_bytes(), b"verified payload")
+            self.assertFalse(temporary.exists())
+
+    def test_publish_fallback_removes_partial_target_on_copy_error(self):
+        from unittest.mock import patch
+        from usb_backup_heist.backup import _publish_without_overwrite
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            temporary = base / "verified.tmp"
+            target = base / "final.bin"
+            temporary.write_bytes(b"verified payload")
+
+            with patch("usb_backup_heist.backup.os.link", side_effect=OSError("hard links unavailable")):
+                with patch("usb_backup_heist.backup.shutil.copyfileobj", side_effect=OSError("simulated disconnect")):
+                    with self.assertRaisesRegex(OSError, "simulated disconnect"):
+                        _publish_without_overwrite(temporary, target)
+
+            self.assertFalse(target.exists())
+            self.assertTrue(temporary.exists())
+
+    def test_publish_never_replaces_existing_target_when_link_fallback_used(self):
+        from unittest.mock import patch
+        from usb_backup_heist.backup import _publish_without_overwrite
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            temporary = base / "verified.tmp"
+            target = base / "final.bin"
+            temporary.write_bytes(b"new payload")
+            target.write_bytes(b"original payload")
+
+            with patch("usb_backup_heist.backup.os.link", side_effect=OSError("hard links unavailable")):
+                self.assertFalse(_publish_without_overwrite(temporary, target))
+
+            self.assertEqual(target.read_bytes(), b"original payload")
+            self.assertFalse(temporary.exists())
+
 if __name__ == "__main__":
     unittest.main()
