@@ -602,7 +602,7 @@ class HeistWindow(QMainWindow):
         self._backup_running = False
         self.start_button.setEnabled(True)
         if getattr(result, "destination_lost", False):
-            self.activity.setText("Interrumpido: destino desconectado. Reconecta y revisa el informe.")
+            self.activity.setText("Interrumpido: destino desconectado. Reconecta el dispositivo e inspecciona la copia parcial antes de repetir el respaldo.")
         elif result.errors:
             self.activity.setText("Finalizado con errores. Revisa el informe antes de retirar el dispositivo.")
         else:
