@@ -253,6 +253,7 @@ if __name__ == "__main__":
 
     def test_destination_disconnect_stops_remaining_files(self):
         from unittest.mock import patch
+        from usb_backup_heist.backup import sha256_file as real_sha256_file
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             source = base / "Documents"
@@ -262,23 +263,21 @@ if __name__ == "__main__":
             (source / "a.txt").write_text("a", encoding="utf-8")
             (source / "b.txt").write_text("b", encoding="utf-8")
 
-            real_copy2 = __import__("shutil").copy2
             calls = {"count": 0}
 
-            def disconnect_after_first_copy(src, dst, *args, **kwargs):
+            def disconnect_after_first_verified_file(path):
+                digest = real_sha256_file(path)
                 calls["count"] += 1
-                result = real_copy2(src, dst, *args, **kwargs)
-                if calls["count"] == 1:
-                    # Simulate the destination disappearing immediately after
-                    # a successful first file operation.
+                # Calls 1-3 hash source, temporary file and published target.
+                if calls["count"] == 3:
                     import shutil
                     shutil.rmtree(target)
-                return result
+                return digest
 
-            with patch("usb_backup_heist.backup.shutil.copy2", side_effect=disconnect_after_first_copy):
+            with patch("usb_backup_heist.backup.sha256_file", side_effect=disconnect_after_first_verified_file):
                 result = run_backup([source], target)
 
             self.assertTrue(result.destination_lost)
             self.assertEqual(result.copied, 1)
-            self.assertEqual(calls["count"], 1)
+            self.assertEqual(calls["count"], 3)
             self.assertIsNone(result.report_path)
