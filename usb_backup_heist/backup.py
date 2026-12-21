@@ -116,9 +116,10 @@ def run_backup(
         report_lines.append("(none)")
     report_lines.append("")
 
-    def notify(path: Path, status: str) -> None:
+    def notify(path: Path, status: str, *, advance: bool = True) -> None:
         nonlocal processed, errors
-        processed += 1
+        if advance:
+            processed += 1
         if progress_callback is not None:
             try:
                 progress_callback(processed, total_files or 0, path, status)
@@ -149,12 +150,12 @@ def run_backup(
                     if _is_excluded(original.resolve(), excluded):
                         skipped += 1
                         report_lines.append(f"SKIPPED (user excluded): {original}")
-                        notify(original, "skipped")
+                        notify(original, "skipped", advance=False)
                         continue
                     if original.is_symlink() or not original.is_file():
                         skipped += 1
                         report_lines.append(f"SKIPPED (not a regular file): {original}")
-                        notify(original, "skipped")
+                        notify(original, "skipped", advance=False)
                         continue
                     target = _safe_destination(source_root, original, destination)
                     target.parent.mkdir(parents=True, exist_ok=True)
