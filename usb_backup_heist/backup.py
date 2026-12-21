@@ -98,10 +98,15 @@ def run_backup(
     report_lines.append("")
 
     def notify(path: Path, status: str) -> None:
-        nonlocal processed
+        nonlocal processed, errors
         processed += 1
         if progress_callback is not None:
-            progress_callback(processed, total_files or 0, path, status)
+            try:
+                progress_callback(processed, total_files or 0, path, status)
+            except Exception as exc:
+                # A UI/progress failure must not interrupt an active backup.
+                errors += 1
+                report_lines.append(f"ERROR (progress callback for {path}): {exc}")
 
     for source_root in source_roots:
         def record_walk_error(exc: OSError) -> None:
