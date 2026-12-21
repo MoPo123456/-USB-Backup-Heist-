@@ -143,5 +143,29 @@ class BackupTests(unittest.TestCase):
 
 
 
+    def test_excluded_file_reports_progress(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "Documents"
+            target = base / "USB"
+            source.mkdir()
+            target.mkdir()
+            excluded = source / "private.txt"
+            excluded.write_text("private", encoding="utf-8")
+            progress = []
+
+            result = run_backup(
+                [source], target,
+                progress_callback=lambda current, total, path, status: progress.append(
+                    (current, total, path.name, status)
+                ),
+                total_files=1,
+                excluded_paths=[excluded],
+            )
+
+            self.assertEqual(result.copied, 0)
+            self.assertEqual(result.skipped, 1)
+            self.assertEqual(progress, [(1, 1, "private.txt", "skipped")])
+
 if __name__ == "__main__":
     unittest.main()
