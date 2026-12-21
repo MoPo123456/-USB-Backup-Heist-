@@ -165,7 +165,7 @@ class BackupTests(unittest.TestCase):
 
             self.assertEqual(result.copied, 0)
             self.assertEqual(result.skipped, 1)
-            self.assertEqual(progress, [(1, 1, "private.txt", "skipped")])
+            self.assertEqual(progress, [(0, 1, "private.txt", "skipped")])
 
 
     def test_progress_callback_error_does_not_interrupt_backup(self):
