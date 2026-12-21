@@ -68,6 +68,7 @@ class HeistWindow(QMainWindow):
             Path(item) for item in self.settings.value("excluded_paths", [], type=list)
         }
         self._threads = []
+        self._backup_running = False
         self._build()
         self._refresh_drives()
         self._restore_window_state()
@@ -430,6 +431,14 @@ class HeistWindow(QMainWindow):
         self._refresh_exclusion_list()
 
     def closeEvent(self, event):
+        if self._backup_running:
+            QMessageBox.warning(
+                self, "Respaldo en curso",
+                "No cierres la aplicación mientras se está copiando. "
+                "Espera a que termine o se interrumpa el proceso."
+            )
+            event.ignore()
+            return
         self._save_settings()
         self.settings.setValue("window_geometry", self.saveGeometry())
         self.settings.setValue("window_state", self.saveState())
@@ -549,6 +558,7 @@ class HeistWindow(QMainWindow):
         confirm = QMessageBox.question(self, "Confirmar respaldo", summary + "\n\n¿Confirmas que este es el destino correcto?")
         if confirm != QMessageBox.Yes:
             return
+        self._backup_running = True
         self.start_button.setEnabled(False)
         self.progress.setValue(0)
         self.activity.setText("Respaldo en curso…")
@@ -576,14 +586,21 @@ class HeistWindow(QMainWindow):
         self.activity.setText(f"{status.upper()} · {filename} · {current}/{total}")
 
     def _backup_finished(self, result):
+        self._backup_running = False
         self.start_button.setEnabled(True)
-        self.activity.setText("Proceso finalizado.")
+        if getattr(result, "destination_lost", False):
+            self.activity.setText("Interrumpido: destino desconectado. Reconecta y revisa el informe.")
+        elif result.errors:
+            self.activity.setText("Finalizado con errores. Revisa el informe antes de retirar el dispositivo.")
+        else:
+            self.activity.setText("Respaldo finalizado y verificado.")
         self.report_label.setText(
             f"Copiados y verificados: {result.copied}\nOmitidos: {result.skipped}\nErrores: {result.errors}\nInforme: {result.report_path or 'No disponible'}"
         )
         QMessageBox.information(self, "Respaldo finalizado", self.report_label.text())
 
     def _backup_failed(self, message):
+        self._backup_running = False
         self.start_button.setEnabled(True)
         self.activity.setText("El proceso terminó con un error.")
         QMessageBox.critical(self, "Error de respaldo", message)
