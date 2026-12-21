@@ -42,31 +42,48 @@ def _safe_destination(source_root: Path, file_path: Path, destination: Path) -> 
 
 
 def _publish_without_overwrite(temporary: Path, target: Path) -> bool:
-    """Publish a verified temp file without ever replacing an existing target."""
+    """Publish a verified temp file without replacing an existing target.
+
+    Hard-link publication is atomic where supported. The exclusive-create
+    fallback is intended for filesystems such as FAT/exFAT; if interrupted,
+    it removes the incomplete destination before propagating the failure.
+    """
     try:
         os.link(temporary, target)
-        temporary.unlink()
-        return True
     except FileExistsError:
         temporary.unlink(missing_ok=True)
         return False
     except OSError:
-        # FAT/exFAT and some filesystems do not support hard links. O_EXCL
-        # provides a no-overwrite fallback.
+        # Some removable filesystems do not support hard links. O_EXCL
+        # reserves the name without overwriting a file created by another app.
         try:
             descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except FileExistsError:
             temporary.unlink(missing_ok=True)
             return False
+
         try:
-            with os.fdopen(descriptor, "wb") as output, temporary.open("rb") as source:
-                shutil.copyfileobj(source, output)
+            with os.fdopen(descriptor, "wb") as output:
+                with temporary.open("rb") as source:
+                    shutil.copyfileobj(source, output)
+                output.flush()
+                os.fsync(output.fileno())
             shutil.copystat(temporary, target)
-        except OSError:
-            target.unlink(missing_ok=True)
+        except BaseException:
+            # Do not leave a partial file that could be mistaken for a backup.
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
             raise
+
+    # The destination is complete. A cleanup failure must not turn a
+    # successfully published backup into a reported copy failure.
+    try:
         temporary.unlink(missing_ok=True)
-        return True
+    except OSError:
+        pass
+    return True
 
 
 def run_backup(
