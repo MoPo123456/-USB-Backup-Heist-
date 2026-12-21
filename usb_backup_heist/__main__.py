@@ -161,8 +161,15 @@ def main() -> int:
     print(f"Errors: {result.errors}")
     if result.report_path:
         print(f"Report: {result.report_path}")
-    print("\nHeist complete. Keep your backup drive safe.")
-    return 0 if result.errors == 0 else 1
+    if result.destination_lost:
+        print("\nBACKUP INTERRUPTED: the destination is no longer available.")
+        print("Reconnect the drive, inspect the partial copy, and run a new backup.")
+        return 2
+    if result.errors:
+        print("\nBackup finished with errors. Review the report before relying on this copy.")
+        return 1
+    print("\nHeist complete. All copied files were verified.")
+    return 0
 
 
 if __name__ == "__main__":
