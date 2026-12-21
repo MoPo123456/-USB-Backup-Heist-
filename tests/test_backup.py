@@ -248,3 +248,37 @@ class BackupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+    def test_destination_disconnect_stops_remaining_files(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "Documents"
+            target = base / "USB"
+            source.mkdir()
+            target.mkdir()
+            (source / "a.txt").write_text("a", encoding="utf-8")
+            (source / "b.txt").write_text("b", encoding="utf-8")
+
+            real_copy2 = __import__("shutil").copy2
+            calls = {"count": 0}
+
+            def disconnect_after_first_copy(src, dst, *args, **kwargs):
+                calls["count"] += 1
+                result = real_copy2(src, dst, *args, **kwargs)
+                if calls["count"] == 1:
+                    # Simulate the destination disappearing immediately after
+                    # a successful first file operation.
+                    import shutil
+                    shutil.rmtree(target)
+                return result
+
+            with patch("usb_backup_heist.backup.shutil.copy2", side_effect=disconnect_after_first_copy):
+                result = run_backup([source], target)
+
+            self.assertTrue(result.destination_lost)
+            self.assertEqual(result.copied, 1)
+            self.assertEqual(calls["count"], 1)
+            self.assertIsNone(result.report_path)
