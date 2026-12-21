@@ -246,10 +246,6 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), b"original payload")
             self.assertFalse(temporary.exists())
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 
     def test_destination_disconnect_stops_remaining_files(self):
         from unittest.mock import patch
@@ -281,3 +277,7 @@ if __name__ == "__main__":
             self.assertEqual(result.copied, 1)
             self.assertEqual(calls["count"], 3)
             self.assertIsNone(result.report_path)
+
+
+if __name__ == "__main__":
+    unittest.main()
