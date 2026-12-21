@@ -167,5 +167,32 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(result.skipped, 1)
             self.assertEqual(progress, [(1, 1, "private.txt", "skipped")])
 
+
+    def test_progress_callback_error_does_not_interrupt_backup(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            source = base / "Documents"
+            target = base / "USB"
+            source.mkdir()
+            target.mkdir()
+            (source / "hello.txt").write_text("hello", encoding="utf-8")
+
+            def broken_callback(current, total, path, status):
+                raise RuntimeError("simulated UI error")
+
+            result = run_backup(
+                [source], target,
+                progress_callback=broken_callback,
+                total_files=1,
+            )
+
+            copied = target / "Documents" / "hello.txt"
+            self.assertEqual(result.copied, 1)
+            self.assertEqual(result.errors, 1)
+            self.assertEqual(copied.read_text(encoding="utf-8"), "hello")
+            self.assertIsNotNone(result.report_path)
+            report = result.report_path.read_text(encoding="utf-8")
+            self.assertIn("simulated UI error", report)
+
 if __name__ == "__main__":
     unittest.main()
