@@ -56,7 +56,18 @@ python -m PyInstaller --noconfirm --clean --onedir --name USB-Backup-Heist-GUI -
 
 The output is placed under `dist/USB-Backup-Heist-GUI/`. On macOS/Linux this command keeps console diagnostics available; a polished macOS app bundle and code signing are separate release tasks.
 
-## 4. Validation before distribution
+## 4. Windows one-session build
+
+On a Windows 10/11 PC with Python 3.10+ and internet access for installing build dependencies, run `BUILD_WINDOWS.bat` from the repository root. The script creates `.venv` if needed, installs the GUI/build dependencies, runs the unit tests, then builds both editions.
+
+Expected output:
+
+- `dist\\USB-Backup-Heist-CLI\\USB-Backup-Heist-CLI.exe`
+- `dist\\USB-Backup-Heist-GUI\\USB-Backup-Heist-GUI.exe`
+
+Distribute each complete output folder, not only the `.exe`. The GUI build collects the package data used by the NoderCode logo. If the script stops at tests, fix the failing tests before packaging. If it stops during PyInstaller, retain the console output for diagnosis.
+
+## 5. Validation before distribution
 
 - Launch the packaged CLI and GUI on the same OS where each was built.
 - Test with disposable source files and a separate empty destination.
