@@ -146,6 +146,12 @@ def run_backup(
             for name in files:
                 original = current_path / name
                 temporary: Path | None = None
+                if not destination.is_dir():
+                    destination_lost = True
+                    report_lines.append(
+                        "FATAL: destination became unavailable; remaining files were not attempted."
+                    )
+                    break
                 try:
                     if _is_excluded(original.resolve(), excluded):
                         skipped += 1
@@ -225,10 +231,17 @@ def run_backup(
         f"Errors: {errors}",
         f"Destination lost: {destination_lost}",
     ])
+    if not destination.is_dir() and not destination_lost:
+        destination_lost = True
+        report_lines.append(
+            "FATAL: destination became unavailable before the report could be saved."
+        )
     report_path = destination / f"USB-Backup-Heist-report-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.txt"
     try:
         report_path.write_text("\n".join(report_lines) + "\n", encoding="utf-8")
     except OSError:
         errors += 1
+        if not destination.is_dir():
+            destination_lost = True
         report_path = None
     return BackupResult(copied, skipped, errors, report_path, destination_lost)
