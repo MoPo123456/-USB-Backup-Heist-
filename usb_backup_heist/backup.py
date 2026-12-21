@@ -18,6 +18,7 @@ class BackupResult:
     skipped: int
     errors: int
     report_path: Path | None
+    destination_lost: bool = False
 
 
 ProgressCallback = Callable[[int, int, Path, str], None]
@@ -102,6 +103,7 @@ def run_backup(
             excluded.add(resolved)
 
     copied = skipped = errors = processed = 0
+    destination_lost = False
     report_lines = [
         "USB Backup Heist report",
         f"Created: {datetime.now().astimezone().isoformat(timespec='seconds')}",
@@ -198,10 +200,21 @@ def run_backup(
                     notify(original, "verified")
                 except OSError as exc:
                     if temporary is not None:
-                        temporary.unlink(missing_ok=True)
+                        try:
+                            temporary.unlink(missing_ok=True)
+                        except OSError:
+                            pass
                     errors += 1
                     report_lines.append(f"ERROR {original}: {exc}")
                     notify(original, "error")
+                    if not destination.is_dir():
+                        destination_lost = True
+                        report_lines.append(
+                            "FATAL: destination became unavailable; remaining files were not attempted."
+                        )
+                        break
+            if destination_lost:
+                break
 
     report_lines.extend([
         "",
@@ -209,6 +222,7 @@ def run_backup(
         f"Copied and verified: {copied}",
         f"Skipped: {skipped}",
         f"Errors: {errors}",
+        f"Destination lost: {destination_lost}",
     ])
     report_path = destination / f"USB-Backup-Heist-report-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}.txt"
     try:
@@ -216,4 +230,4 @@ def run_backup(
     except OSError:
         errors += 1
         report_path = None
-    return BackupResult(copied, skipped, errors, report_path)
+    return BackupResult(copied, skipped, errors, report_path, destination_lost)
