@@ -20,6 +20,7 @@ from ..usb_detector import detect_external_volumes
 
 class ScanWorker(QObject):
     finished = Signal(object)
+    failed = Signal(str)
 
     def __init__(self, sources, excluded_paths):
         super().__init__()
@@ -27,7 +28,10 @@ class ScanWorker(QObject):
         self.excluded_paths = excluded_paths
 
     def run(self):
-        self.finished.emit(scan_sources(self.sources, self.excluded_paths))
+        try:
+            self.finished.emit(scan_sources(self.sources, self.excluded_paths))
+        except Exception as exc:
+            self.failed.emit(str(exc))
 
 
 class BackupWorker(QObject):
@@ -489,11 +493,20 @@ class HeistWindow(QMainWindow):
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         worker.finished.connect(self._scan_finished)
+        worker.failed.connect(self._scan_failed)
         worker.finished.connect(thread.quit)
+        worker.failed.connect(thread.quit)
         worker.finished.connect(worker.deleteLater)
+        worker.failed.connect(worker.deleteLater)
         thread.finished.connect(thread.deleteLater)
         self._threads.append((thread, worker))
         thread.start()
+
+    def _scan_failed(self, message):
+        self.scan_result = None
+        self.scan_label.setText("No se pudo completar el análisis. Corrige el acceso a las carpetas e inténtalo de nuevo.")
+        self.home_status.setText("Estado: error durante el análisis.")
+        QMessageBox.critical(self, "Error de análisis", message)
 
     def _scan_finished(self, result):
         self.scan_result = result
