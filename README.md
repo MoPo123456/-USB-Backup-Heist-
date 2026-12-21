@@ -4,7 +4,7 @@ A portable, cross-platform personal backup utility for Windows, macOS and Linux.
 
 ## Current status
 
-**Foundation + first graphical interface in progress.** The Python engine remains shared by the command-line and graphical editions.
+**Core engine and first graphical interface implemented. Windows local build automation is prepared; platform testing and release validation are still pending.** The Python engine remains shared by the command-line and graphical editions.
 
 ## Requirements
 
@@ -47,7 +47,7 @@ These are portable project launchers, not standalone executables: Python must al
 
 ### Standalone packages (manual local build)
 
-For self-contained output, install the local build tool and follow [docs/BUILD.md](docs/BUILD.md). PyInstaller packages must be built and tested separately on Windows, macOS and Linux. No GitHub Actions are used.
+For self-contained Windows output, run `BUILD_WINDOWS.bat` locally. For macOS/Linux, follow [docs/BUILD.md](docs/BUILD.md) and build on the target OS. PyInstaller packages must be built and tested separately on Windows, macOS and Linux. No GitHub Actions are used.
 
 ## Current features
 
@@ -91,9 +91,10 @@ No GitHub Actions are used or required. GUI and engine tests must be run locally
 - [x] Graphical explorer, search and functional file/folder exclusions
 - [x] Local settings persistence for sources, destination, exclusions and window state
 - [ ] Improve removable-drive identification on each OS
-- [ ] Local tests on Windows, macOS and Linux
+- [ ] Execute local unit tests and Windows 10 GUI/CLI package validation
+- [ ] Local tests on macOS and Linux
 - [x] Portable CLI and optional GUI launchers with Python/dependency checks
-- [x] Local PyInstaller entry points and manual build guide added; native packages still require per-OS builds and validation
+- [x] Local PyInstaller entry points, manual build guide and Windows one-session build script added; native packages still require per-OS builds and validation
 
 ## License
 
