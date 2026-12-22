@@ -70,7 +70,9 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(result.errors, 0)
             self.assertEqual((out / "hello.txt").read_text(encoding="utf-8"), "hello")
             self.assertEqual(stale.read_text(encoding="utf-8"), "stale data")
-            self.assertFalse(any(out.glob("*.usb-backup-heist.tmp")))
+            # The pre-existing stale file must remain untouched; only newly
+            # created hidden temporary files must be cleaned up.
+            self.assertEqual(list(out.glob("*.usb-backup-heist.tmp")), [stale])
             self.assertFalse(any(out.glob(".*.usb-backup-heist.tmp")))
 
     def test_excludes_selected_file_and_nested_folder(self):
